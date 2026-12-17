@@ -126,6 +126,11 @@ local ok,err=pcall(function()
  task.wait(.5)
  assert((ai.token.Position-kr.Position).Magnitude<1,"token not on keeper")
  assert(ai.token:GetAttribute("Mode")=="Watch","standing keeper should be Watch: "..tostring(ai.token:GetAttribute("Mode")))
+ -- Pass 4: the Night Caller player plays in third person (zoom 8-16); survivors keep the default camera.
+ local SP=game:GetService("StarterPlayer")
+ assert(keeper.CameraMode==Enum.CameraMode.Classic and keeper.CameraMinZoomDistance==8 and keeper.CameraMaxZoomDistance==16,"keeper camera "..tostring(keeper.CameraMode).." "..keeper.CameraMinZoomDistance.."-"..keeper.CameraMaxZoomDistance)
+ for _,s in survivors do assert(s.CameraMode==SP.CameraMode and s.CameraMaxZoomDistance==SP.CameraMaxZoomDistance,"survivor camera changed") end
+ table.insert(checks,"keeper third person")
  table.insert(checks,"hunter round: roles, hidden keeper, token follows")
  -- Hunter balance: speed and Blackout cooldown scale with 2 survivors; Call throws a mimic voice, with a cooldown.
  assert(math.abs(night:GetAttribute("HunterScale")-.94)<.001,"hunter scale "..tostring(night:GetAttribute("HunterScale")))
@@ -197,10 +202,30 @@ local ok,err=pcall(function()
  table.insert(checks,string.format("blackout: %d lamps dark (%d were lit), reveal, restore, cooldown",dark,litNear))
  -- Strike: in front, within reach, with a 1.5 s cooldown; never behind him.
  local s1,s2=survivors[1],survivors[2]
+ -- Reveal on noise: a survivor sprinting within Config.Reveal.Range of him shows for Reveal.Noise s.
+ do
+  local R=require(game.ReplicatedStorage.Config).Reveal
+  move(s1,K+fwd*20) move(s2,K-fwd*40)
+  task.wait(.4)
+  assert(s1:GetAttribute("Revealed")==false,"revealed while quiet")
+  crew[s1].revealUntil=nil
+  H.noise(s1,1)
+  local tR=now()+2
+  repeat task.wait(.1) until s1:GetAttribute("Revealed")==true or now()>tR
+  assert(s1:GetAttribute("Revealed")==true,"loud survivor not revealed")
+  tR=now()+R.Noise+6
+  repeat task.wait(.2) until s1:GetAttribute("Revealed")==false or now()>tR
+  assert(s1:GetAttribute("Revealed")==false,"noise reveal did not end")
+  table.insert(checks,"reveal on noise")
+ end
+ -- Strike acts: Lunge at once, then Grab on a hit (ActAt is server time).
+ local acts={}
+ local actConn=ai.token:GetAttributeChangedSignal("Act"):Connect(function() table.insert(acts,ai.token:GetAttribute("Act")) end)
  move(s1,K+fwd*3)
  move(s2,K-fwd*4)
  H.remote(keeper,"Strike")
  assert(crew[s1].status=="Down","strike in front")
+ assert(s1:GetAttribute("DownAt") and not crew[s1].root.Anchored and math.abs(crew[s1].hum.WalkSpeed-require(game.ReplicatedStorage.Config).Crawl.Speed)<.01,"struck survivor should crawl")
  assert(crew[s2].status=="Playing","struck behind")
  move(s2,K+fwd*2.5)
  H.remote(keeper,"Strike")
@@ -211,12 +236,19 @@ local ok,err=pcall(function()
  local cap=0
  for _,e in H.log do if e[1]=="Captured" then cap+=1 end end
  assert(cap>=2,"Captured events")
+ task.wait(1.4)
+ actConn:Disconnect()
+ local seq=table.concat(acts,",")
+ assert(seq:find("Lunge",1,true) and seq:find("Grab",1,true) and ai.token:GetAttribute("Act")=="","strike acts: "..seq)
  table.insert(checks,"strike + cooldown + Captured")
  -- Nobody left standing: the Night Caller wins.
  t=now()+3
  repeat task.wait(.1) until night:GetAttribute("Phase")=="Results" or now()>t
  assert(night:GetAttribute("Phase")=="Results" and night:GetAttribute("Winner")=="Keeper","winner "..tostring(night:GetAttribute("Winner")))
  table.insert(checks,"keeper wins")
+ task.wait(.5)
+ assert(keeper.CameraMode==game:GetService("StarterPlayer").CameraMode and keeper.CameraMaxZoomDistance==game:GetService("StarterPlayer").CameraMaxZoomDistance,"keeper camera not restored")
+ table.insert(checks,"camera restored")
  -- Next lobby: votes reset, nobody votes -> Classic.
  repeat task.wait(.2) until night:GetAttribute("Phase")=="Lobby"
  task.wait(.6)

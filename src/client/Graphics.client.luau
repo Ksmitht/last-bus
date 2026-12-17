@@ -94,6 +94,27 @@ grade.Name="Night exposure"
 grade.Parent=Lighting
 local white=Color3.new(1,1,1)
 local warning=Color3.fromRGB(255,193,172)
+-- Preserve the current weather roll, including a new roll replicated during
+-- a role change. Only restore properties still carrying our local override.
+local cold=Color3.fromRGB(203,229,255)
+local overrides={
+ Ambient=Color3.fromRGB(78,91,110),
+ OutdoorAmbient=Color3.fromRGB(98,116,140),
+ FogColor=Color3.fromRGB(76,97,119),
+}
+local saved={}
+local function moonlight(on)
+ for key,value in overrides do
+  local current=Lighting[key]
+  if on then
+   if not saved[key] or current~=value then saved[key]=current end
+   if current~=value then Lighting[key]=value end
+  elseif saved[key] then
+   if current==value then Lighting[key]=saved[key] end
+   saved[key]=nil
+  end
+ end
+end
 local fixtures={}
 local dull=Color3.fromRGB(55,54,50)
 local function register(part)
@@ -203,6 +224,7 @@ end
 
 local nextGrain,accum,closing=0,0,0
 local nextDip,softDip,alarm=0,1,0
+local wasHunter=false
 local function frame(dt)
  local cam=workspace.CurrentCamera
  if not cam then return end
@@ -216,10 +238,14 @@ local function frame(dt)
  accum+=dt
  if accum<(low and .1 or .066) then return end
  dt=accum accum=0
- focus.Enabled=not low
+ local phase=night:GetAttribute("Phase")
+ local hunter=phase=="Night" and night:GetAttribute("Mode")=="Hunter" and me:GetAttribute("Role")=="Keeper"
+ moonlight(hunter)
+ focus.Enabled=not low and not hunter
  bloom.Intensity=low and .12 or .23
  vignette.Visible=not low
- grain.ImageTransparency=low and .987 or .968
+ vignette.ImageTransparency=hunter and .9 or .76
+ grain.ImageTransparency=(low or hunter) and .987 or .968
 
  local eye=cam.CFrame.Position
  local town=workspace:FindFirstChild("Briar Glen")
@@ -232,7 +258,6 @@ local function frame(dt)
  closing+=(near-closing)*(1-math.exp(-dt*(near>closing and 3.4 or 1.55)))
  -- Roblox ignores FogStart/End while an Atmosphere is in Lighting. Keep atmospheric
  -- scattering for the lobby and use measured draw distances for the playable night.
- local phase=night:GetAttribute("Phase")
  local playing=phase=="Night" or phase=="Intro"
  local climax=phase=="Night" and night:GetAttribute("Climax")==true
  local hard=playing and night:GetAttribute("Difficulty")=="Nightmare"
@@ -242,11 +267,18 @@ local function frame(dt)
  alarm+=math.clamp((climax and 1 or 0)-alarm,-dt*.8,dt*.8)
  local pulse=alarm*(soft and (.25+.11*math.sin(t*1.35)) or (.46+.38*math.sin(t*3.8)))
  local adjustment=math.clamp((me:GetAttribute("Brightness") or .5)*2-1,-1,1)
- grade.Brightness=adjustment*(adjustment<0 and .034 or .085)+pulse*.024
- grade.Contrast=-adjustment*.056
- grade.TintColor=white:Lerp(warning,pulse)
  local weather=night:GetAttribute("Weather")
- Lighting.ExposureCompensation=-.42+(weather=="Fog" and .1 or 0)+adjustment*.38-(hard and .08 or 0)
+ if hunter then
+  grade.Brightness=.045+adjustment*.03
+  grade.Contrast=-.108
+  grade.TintColor=cold
+  Lighting.ExposureCompensation=.45+adjustment*.29
+ else
+  grade.Brightness=adjustment*(adjustment<0 and .034 or .085)+pulse*.024
+  grade.Contrast=-adjustment*.056
+  grade.TintColor=white:Lerp(warning,pulse)
+  Lighting.ExposureCompensation=-.42+(weather=="Fog" and .1 or 0)+adjustment*.38-(hard and .08 or 0)
+ end
  local parent=playing and script or Lighting
  if atmosphere.Parent~=parent then atmosphere.Parent=parent end
  local waves=4.6*math.sin(t*.27+eye.X*.024)+3.1*math.sin(t*.49+eye.Z*.033)
@@ -260,8 +292,15 @@ local function frame(dt)
  local skyline=math.clamp((cam.CFrame.LookVector.Y-.07)*3,0,1)
  horizon+=skyline*skyline*(weather=="Fog" and 110 or 325)
  local wanted=(horizon+(45+waves*.36-horizon)*closing+approach*alarm*29)*scale
- Lighting.FogStart=(8-closing*5)*scale
- Lighting.FogEnd+=(wanted-Lighting.FogEnd)*(1-math.exp(-dt*(mode=="Glimpse" and 9 or 4)))
+ if hunter then
+  Lighting.FogStart=64
+  Lighting.FogEnd=286+waves
+ else
+  if wasHunter then Lighting.FogEnd=wanted end
+  Lighting.FogStart=(8-closing*5)*scale
+  Lighting.FogEnd+=(wanted-Lighting.FogEnd)*(1-math.exp(-dt*(mode=="Glimpse" and 9 or 4)))
+ end
+ wasHunter=hunter
 
  local dip=1
  if soft then

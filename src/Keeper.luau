@@ -43,6 +43,7 @@ function Keeper.new(town,night,sense,catch,door,clear)
  token.Name="Presence"
  token.Transparency=1 token.Anchored=true token.CanCollide=false token.CanQuery=false token.CanTouch=false
  token.Size=V(1,1,1)
+ token:SetAttribute("Act","")
  -- Streaming: Marks is a Persistent model, so every client always has the token (Workspace is the fallback).
  token.Parent=town:FindFirstChild("Marks") or workspace
  local rays=RaycastParams.new()
@@ -133,6 +134,41 @@ function Keeper:mode(mode)
  self.stuckSince=nil
  self.replanned=nil
  self.noRoute=nil
+ self.lunging=nil
+ if mode=="Hunt" then
+  -- A new chase: he knows roughly where they are for a few seconds before he must see or hear them.
+  self.seenAt=workspace:GetServerTimeNow()+4
+  self.seenPos=nil
+  self.stumble=nil
+ end
+end
+-- Act (token attrs Act, ActAt, ActTarget): "Lunge" | "Grab" | "Drag", cleared back to "" after `duration` s (if given).
+function Keeper:act(kind,target,duration)
+ local t=workspace:GetServerTimeNow()
+ local tok=self.token
+ tok:SetAttribute("ActTarget",typeof(target)=="Vector3" and target or tok.Position)
+ tok:SetAttribute("ActAt",t)
+ tok:SetAttribute("Act",kind)
+ if duration then
+  task.delay(duration,function()
+   if tok:GetAttribute("ActAt")==t and tok:GetAttribute("Act")==kind then tok:SetAttribute("Act","") end
+  end)
+ end
+end
+function Keeper:clearAct()
+ if self.token:GetAttribute("Act")~="" then self.token:SetAttribute("Act","") end
+end
+-- His voice (token attrs Cry, CryAt; Astra-S plays and echoes it): Groan, Howl, Shriek, Click, Rattle, Breath, Taken.
+-- Each kind waits `gap` s before it can repeat, and any two cries are at least 3 s apart (force skips both).
+function Keeper:cry(kind,gap,force)
+ local t=workspace:GetServerTimeNow()
+ self.cryNext=self.cryNext or {}
+ if not force and (t-(self.lastCry or -1e9)<3 or t<(self.cryNext[kind] or -1e9)) then return false end
+ self.cryNext[kind]=t+(gap or 8)
+ self.lastCry=t
+ self.token:SetAttribute("CryAt",t)
+ self.token:SetAttribute("Cry",kind)
+ return true
 end
 -- Can any player currently see this spot?
 function Keeper:seen(spot)
@@ -168,6 +204,11 @@ function Keeper:start(crew)
  self.night:SetAttribute("Glimpses",0)
  self.night:SetAttribute("Sightings",0)
  self.night:SetAttribute("HideChecks",0)
+ self:clearAct()
+ self.cryNext={}
+ self.lastCry=nil
+ self.groanAt=self.startTime+30+math.random()*30
+ self.token:SetAttribute("Cry","")
  -- Leashed for the first Config.Unleash seconds: noise is the only thing that sets him on someone.
  local leash=Config.Unleash or 480
  if workspace:GetAttribute("LastBusTest") and not Config.LeashInTests then leash=0 end
@@ -186,9 +227,13 @@ function Keeper:unleash(t,loud)
  self.night:SetAttribute("Unleashed",true)
  self.night:SetAttribute("UnleashedAt",t)
  if loud then self.night.Signal:FireAllClients("Unleashed") end
+ self:cry("Groan",20,true)
 end
 function Keeper:stop()
  self:mode("Quiet")
+ self:clearAct()
+ self.lunging=nil
+ self.takeInfo=nil
  self.night:SetAttribute("Scared",false)
  self.crew=nil
  self.target=nil
@@ -432,10 +477,12 @@ function Keeper:pursue(t,dt)
  local r,exit=self.root(target)
  if t>=self.nextTime then self:rest(t,self.nightmare and 9 or 13) return end
  local pos=self.token.Position
+ local C=Config.Chase or {}
+ local L=Config.Lunge or {}
  if r then
   self.lost=nil
   -- A louder, closer neighbor pulls him off course.
-  if t>=(self.listenTime or 0) then
+  if t>=(self.listenTime or 0) and not self.lunging then
    self.listenTime=t+1
    local d0=(r.Position-pos).Magnitude
    for p,e in self.crew do
@@ -443,6 +490,7 @@ function Keeper:pursue(t,dt)
     if o and p~=target and t>=e.safe and noise(p)>.6 and noise(p)>noise(target)+.2 and (o.Position-pos).Magnitude<d0-10 then
      self.target=p
      self.counts[p]=(self.counts[p] or 0)+1
+     self.seenAt=t self.seenPos=self:ground(o.Position,0)
      return
     end
    end
@@ -450,34 +498,104 @@ function Keeper:pursue(t,dt)
  else
   -- Target slipped out of sight (hid unseen, left, or boarded): search their last known spot, then give up.
   local e=self.crew[target]
+  self.lunging=nil
   if not self.lost then
    if not e or not e.root or e.status~="Playing" then self:rest(t,self.climaxOn and 2.5 or 12) return end
    self.lost=self:ground(e.root.Position,0)
    self.lostTime=t+9
   end
   local left=self:walk(t,dt,self.lost,10,false)
-  if left<3 or t>=self.lostTime then self:rest(t,self.climaxOn and 2.5 or 12) end
+  if left<3 or t>=self.lostTime then
+   self:cry("Howl",20)
+   self:rest(t,self.climaxOn and 2.5 or 12)
+  end
   return
  end
  -- He watched them slip into a hiding place: he walks to it and drags them out.
- local goal=self:ground(exit or r.Position,0)
- local dist=(goal-pos).Magnitude
- local visible=self.clear(pos,goal)
- if exit and dist<4 then
-  self.catch(target)
-  self:rest(t,self.climaxOn and 5 or 18)
-  return
+ local live=self:ground(exit or r.Position,0)
+ local dist=(live-pos).Magnitude
+ local visible=self.clear(pos,live)
+ local level=exit~=nil or math.abs(r.Position.Y-pos.Y)<4.5
+ -- Senses: sight, a loud target (he hears them) or one right beside him keeps him on their trail.
+ if visible or exit or (noise(target)>=.5 and dist<60) or dist<9 then self.seenAt=t self.seenPos=live end
+ self.seenAt=self.seenAt or t
+ self.seenPos=self.seenPos or live
+ local since=t-self.seenAt
+ local goal=live
+ if not visible and not exit and not self.climaxOn then
+  -- Out of sight: for a moment he still follows their scent, then only where he last saw them; then he gives up.
+  if since>=(C.GiveUp or 7) then
+   self:cry("Howl",20)
+   self.night:SetAttribute("LostTarget",t)
+   self:rest(t,self.nightmare and 9 or 12)
+   return
+  end
+  if since>(C.Scent or 2.5) then goal=self.seenPos end
  end
- if visible and not exit and dist<3.65 and math.abs(r.Position.Y-pos.Y)<4.5 then
-  self.catch(target)
-  self:rest(t,self.climaxOn and 5 or 18)
-  return
+ -- The strike: a lunge he commits to (Act "Lunge"), landing Lunge.Time s later only if they are still in reach and in
+ -- sight. Sprinting away at the last moment beats it; after a miss he stumbles for a moment.
+ if self.lunging then
+  if t-self.lunging>=(L.Time or .35) then
+   self.lunging=nil
+   if (exit and dist<(L.Reach or 5.2)) or (visible and level and dist<=(L.Reach or 5.2)) then
+    self:take(t,target)
+    return
+   end
+   self.stumble=t+.6
+   self.night:SetAttribute("LungeMissed",t)
+  end
+ elseif t>=(self.stumble or 0) and ((exit and dist<4.4) or (visible and level and dist<(L.Start or 4.6))) then
+  self.lunging=t
+  self:act("Lunge",exit or r.Position,L.Show or .45)
  end
  self.door(pos)
  -- He drops to all fours and lopes: faster than a walking player (13), slower than a sprint (21), so stamina buys
- -- enough distance to reach a hiding place. Nightmare is 8% faster (19.4 at most), still short of a sprint.
- local speed=if t-self.chaseStart<1.6 then 6.3 elseif self.climaxOn or self.night:GetAttribute("Power")==3 then 18*self.lope else 17*self.lope
- self:walk(t,dt,goal,speed,visible and dist<32 and (math.abs(goal.Y-pos.Y)<2 or (math.abs(goal.Y-pos.Y)<12 and self:smooth(pos,goal))))
+ -- enough distance to reach a hiding place. Nightmare is 8% faster, still short of a sprint.
+ local speed=if t-self.chaseStart<(C.SlowFor or 2) then 6.3
+  elseif t<(self.stumble or 0) then 8
+  elseif self.climaxOn or self.night:GetAttribute("Power")==3 then (C.LopeLate or 17)*self.lope
+  else (C.Lope or 16)*self.lope
+ -- Breath: very close but behind a wall.
+ if not visible and dist<14 then self:cry("Breath",9) end
+ self:walk(t,dt,goal,speed,(visible or exit) and dist<32 and (math.abs(goal.Y-pos.Y)<2 or (math.abs(goal.Y-pos.Y)<12 and self:smooth(pos,goal))))
+end
+-- A catch: the grab (Act "Grab", he stands over them), then on a final catch he drags the body off backwards
+-- (Act "Drag") along TakenFrom -> TakenTo, then leaves. If the catch doesn't happen (immune), he simply backs off.
+function Keeper:take(t,target)
+ local info=self.catch(target)
+ if type(info)~="table" then self:clearAct() self:rest(t,self.climaxOn and 5 or 18) return end
+ local L=Config.Lunge or {}
+ local T=Config.Taken or {}
+ local victim=typeof(info.start)=="Vector3" and info.start or self.token.Position
+ self.token.CFrame=facing(self.token.Position,victim)
+ self:act("Grab",victim,L.Grab or .9)
+ self:mode("Watch")
+ self.state="Take"
+ self.takeInfo=info
+ self.takeStart=t
+ self.nextTime=t+(info.final and (T.Duration or 4.2) or (L.Grab or .9))
+end
+function Keeper:carry(t)
+ local info=self.takeInfo
+ local T=Config.Taken or {}
+ local hold=T.Hold or .9
+ local el=t-self.takeStart
+ if info and info.final and typeof(info.from)=="Vector3" and typeof(info.to)=="Vector3" and el>=hold then
+  local D=(info.to-info.from)*V(1,0,1)
+  if D.Magnitude>.5 then
+   if self.token:GetAttribute("Act")~="Drag" then self:act("Drag",info.to) end
+   local f=math.clamp((el-hold)/math.max(.1,(T.Duration or 4.2)-hold),0,1)
+   local k=(1-math.cos(math.pi*f))/2
+   local g=self:ground(info.from+D*k+V(0,2,0),2)
+   self.token.CFrame=facing(g,g-D) -- walking backwards, facing the body he drags
+   self.token:SetAttribute("Walk",true)
+  end
+ end
+ if t>=self.nextTime then
+  self:clearAct()
+  self.takeInfo=nil
+  self:rest(t,self.climaxOn and 5 or 18)
+ end
 end
 -- Drift toward a town-event lure or a loud noise: he emerges out of sight and walks over, keeping his distance from
 -- players (a stalking beat, not a chase), then fades away.
@@ -514,6 +632,7 @@ function Keeper:investigate(t,dt)
    self.chaseStart=t
    self.nextTime=t+20
    self.routeTime=0
+   self:cry("Shriek",12,true)
    return
   end
  end
@@ -525,6 +644,7 @@ function Keeper:investigate(t,dt)
   if r and (r.Position-self.token.Position).Magnitude<16 then close=true end
  end
  if spot and left<self.stopAt then
+  self:cry("Rattle",6,true)
   self.searchUntil=t+2.6
   return
  end
@@ -651,6 +771,16 @@ function Keeper:street(here)
 end
 function Keeper:step(t,dt)
  if not self.unleashed and self.unleashAt and t>=self.unleashAt then self:unleash(t,true) end
+ if self.state=="Take" then self:carry(t) return end
+ -- A far groan now and then while he stalks (never right on top of anyone).
+ if self.groanAt and t>=self.groanAt and self.state~="Hunt" then
+  local near=math.huge
+  for p in self.crew do
+   local r=self.root(p)
+   if r then near=math.min(near,(r.Position-self.token.Position).Magnitude) end
+  end
+  if near>=60 and self:cry("Groan",20) then self.groanAt=t+25+math.random()*35 else self.groanAt=t+5 end
+ end
  if self.state=="Hunt" then self:pursue(t,dt) return end
  if self.state=="Glimpse" then
   local r=self.root(self.target)
@@ -665,7 +795,11 @@ function Keeper:step(t,dt)
  if self.state=="Watch" and self.investigating and self.goal then self:investigate(t,dt) return end
  if self.state=="Watch" or self.state=="Glass" then
   local r=self.root(self.target)
-  if r then self.token.CFrame=facing(self.token.Position,r.Position) end
+  if r then
+   self.token.CFrame=facing(self.token.Position,r.Position)
+   -- Clicking in his throat while he watches someone close.
+   if (r.Position-self.token.Position).Magnitude<36 then self:cry("Click",10) end
+  end
   if t>=self.nextTime then self:rest(t,self.sightings<3 and 12 or 8) end
   return
  end
@@ -751,6 +885,9 @@ function Keeper:hunt(t,p,duration)
  self.chaseStart=t
  self.nextTime=t+duration
  self.routeTime=0
+ self.seenAt=t+4
+ self.seenPos=self:ground(here,0)
+ self:cry("Shriek",12,true)
  -- Decoy: now and then a voice calls from the far side first, so he comes from the other way. The slow first steps
  -- and his distance stay the same, so the hunt is just as escapable.
  if not self.climaxOn and math.random()<(self.nightmare and .3 or .15) then self:decoy(here,pos) end
@@ -770,6 +907,12 @@ function Keeper:puppet(r)
   return
  end
  local speed=(r.AssemblyLinearVelocity*V(1,0,1)).Magnitude
+ local t=workspace:GetServerTimeNow()
+ if not self.groanAt or self.groanAt>t+120 then self.groanAt=t+35+math.random()*35 end
+ if t>=self.groanAt then
+  self.groanAt=t+35+math.random()*35
+  self:cry("Groan",30)
+ end
  local mode=speed>7 and "Hunt" or "Watch"
  if self.state~=mode then
   self.state=mode

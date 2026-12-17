@@ -47,8 +47,27 @@ local Config = {
 	Wade = { Depth = 0.6, Player = 0.55, Keeper = 0.7, Noise = 0.7 },
 	-- For the first Unleash seconds of a Classic night he only stalks, scares and comes to noise; then a groan rolls over
 	-- the town and he hunts freely. Tests run unleashed from the start unless they set LeashInTests=true.
-	Unleash = 480,
+	-- Pass 4: the owner found survival too hard. Old values in brackets (reasons in notes/opus-d.md).
+	Unleash = 540, -- [480]
 	LeashInTests = false,
+	-- First catch: you collapse and crawl at Crawl.Speed until a teammate helps you up within Rescue.Window s
+	-- (Rescue.Solo s alone), then you are safe for Rescue.Immunity s.
+	Crawl = { Speed = 2.5 },
+	Rescue = { Window = 50, Solo = 5, Immunity = 16 }, -- [35, 5, 12]
+	-- Final catch: the body is dragged Taken.Distance studs into the fog over Taken.Duration s (after a Taken.Hold s grab).
+	Taken = { Duration = 4.2, Distance = 18, Hold = 0.9 },
+	-- Strikes: the AI lunges (token Act "Lunge") from Lunge.Start studs and catches Lunge.Time s later only if the target
+	-- is still within Lunge.Reach studs and in sight. Act durations: Lunge.Show, Grab.
+	Lunge = { Time = 0.35, Start = 4.6, Reach = 5.2, Show = 0.45, Grab = 0.9 },
+	-- AI chase (walk 13, sprint 21): lope speed, slow first steps, and losing you. Out of sight he follows your scent for
+	-- Chase.Scent s, then only goes to where he last saw you, and gives up Chase.GiveUp s after losing sight.
+	-- [lope 17 / 18 at full power, slow start 1.6 s, no line-of-sight give-up]
+	Chase = { Lope = 16, LopeLate = 17, SlowFor = 2.0, Scent = 2.5, GiveUp = 7 },
+	-- Fuse boxes per district: clamp(Base + ceil(survivors / Per), Min, Max). [2 + floor(n/3), 2..6]; Hunter mode unchanged.
+	Repairs = { Base = 1, Per = 3, Min = 2, Max = 5 },
+	-- Hunter mode: survivors who sprint, wade or make noise >= Reveal.Level within Reveal.Range studs of the Night Caller
+	-- player show through walls for him for Reveal.Noise s.
+	Reveal = { Noise = 2.5, Range = 70, Level = 0.6 },
 	ChatRange = 60, -- studs; walkie holders and spectators bypass it
 	VoiceRange = 60, -- proximity voice fades out by this distance
 	DataStoreName = "LastBus_Progress_v1",

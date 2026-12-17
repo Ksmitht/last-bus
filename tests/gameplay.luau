@@ -103,7 +103,10 @@ local ok,err=pcall(function()
  assert(playRoot(a) and crew[a].used,"rescue")
  crew[a].safe=0
  catch(a)
- assert(crew[a].status=="Out","recapture")
+ assert(crew[a].status=="Taken" and a:GetAttribute("TakenAt"),"recapture: "..tostring(crew[a].status))
+ local tOut=now()+8
+ repeat task.wait(.2) until crew[a].status=="Out" or now()>tOut
+ assert(crew[a].status=="Out" and not playRoot(a),"taken then out: "..tostring(crew[a].status))
  table.insert(checks,"chase, rescue and elimination")
  local n=0
  for _,group in {town.Cabinets,town.Relays} do

@@ -115,11 +115,31 @@ local radio=label(pack,"",10,56,126,14,11,teal,mono)
 local gear=panel(bevel(new("TextButton",screen,{BackgroundColor3=color(ink),BackgroundTransparency=.15,Size=U(0,40,0,40),
  Text="⚙",Font=bold,TextSize=20,TextColor3=color(paper),BorderSizePixel=0,AutoButtonColor=true})),"Settings")
 local gs2=scaler(gear)
-local goal=panel(bevel(box(screen,0,0,404,60,ink,.12)),"Goal")
+-- The objective card: what to do next (step number, task, progress) and where it is. Sits in the top band between the
+-- chat window and the district panel when there is room, otherwise at the bottom centre. GW x 74 (x 100 with a tip).
+local goal=panel(bevel(box(screen,0,0,470,74,ink,.08),10),"Goal")
 local gs=scaler(goal)
-local goalTitle=middle(goal,"",4,404,24,17,paper)
-local goalNote=middle(goal,"",28,404,24,14,gold,mono)
+local card={w=470,top=false,tip=""}
+card.badge=bevel(box(goal,12,15,44,44,gold),22)
+card.badge.Name="Step"
+card.number=middle(card.badge,"1",0,44,44,22,ink,bold)
+card.number.Size=U(1,0,1,0)
+local goalTitle=label(goal,"",68,8,390,30,20,paper,bold)
+local goalNote=label(goal,"",68,40,390,24,15,gold,mono)
+goalNote.Name="GoalNote"
 goalTitle.TextTruncate=Enum.TextTruncate.AtEnd
+goalNote.TextTruncate=Enum.TextTruncate.AtEnd
+card.tipLine=label(goal,"",16,72,438,24,14,teal,plain)
+card.tipLine.Name="Tip"
+card.tipLine.TextTruncate=Enum.TextTruncate.AtEnd
+-- Step badge ("1" fuse boxes, "2" relay, "3" bus, "!" a teammate down); nil hides it (spectating, hiding...).
+function card.step(s)
+ card.badge.Visible=s~=nil and s~=""
+ card.number.Text=s or ""
+ local x=card.badge.Visible and 68 or 16
+ goalTitle.Position=U(0,x,0,8) goalTitle.Size=U(0,card.w-x-12,0,30)
+ goalNote.Position=U(0,x,0,40) goalNote.Size=U(0,card.w-x-12,0,24)
+end
 local note=panel(bevel(box(screen,0,0,460,36,ink,.24)),"Toast")
 local ns=scaler(note)
 local news=middle(note,"",0,460,36,15,teal,plain)
@@ -151,17 +171,17 @@ local function button(n)
  allButtons[n]=b
  return bevel(b,9)
 end
-local mapButton=button("Map")
-local lampButton=button("Light")
-local pingButton=button("Ping")
-local runButton=button("Run")
-local exitButton=button("Leave")
-local strikeButton=button("Strike")
-local blackoutButton=button("Blackout")
-local callButton=button("Call")
-local prevButton=button("Prev")
-local nextButton=button("Next")
-local flyButton=button("Fly")
+button("Map")
+button("Light")
+button("Ping")
+button("Run")
+button("Leave")
+button("Strike")
+button("Blackout")
+button("Call")
+button("Prev")
+button("Next")
+button("Fly")
 local map=panel(bevel(box(screen,0,0,510,520,ink,.015),9),"Map")
 map.Visible=false
 local ms=scaler(map)
@@ -306,7 +326,7 @@ middle(map,"●  You      ◆  Relay      ■  Repair      +  Rescue",473,510,20
 middle(map,"Fuse boxes show once you're near, a teammate pings them, or they're fixed.",494,510,17,13,gold,plain)
 -- Settings: Low quality (manual, default off everywhere), Reduce flicker, Captions and a Brightness slider. The last three are
 -- saved per player on the server and published back as LocalPlayer attrs (Graphics/Atmos read them too).
-local settings=panel(bevel(box(screen,0,0,300,286,ink,.03),9),"SettingsPanel")
+local settings=panel(bevel(box(screen,0,0,300,326,ink,.03),9),"SettingsPanel")
 settings.Visible=false
 local sps=scaler(settings)
 label(settings,"SETTINGS",20,12,200,26,18,paper)
@@ -317,7 +337,7 @@ local function toggleRow(y,text)
  return b
 end
 local lowButton=toggleRow(52,"Low quality")
-local closeSettings=bevel(new("TextButton",settings,{Size=U(0,260,0,34),Position=U(0,20,0,240),BackgroundColor3=color("26363d"),
+local closeSettings=bevel(new("TextButton",settings,{Size=U(0,260,0,34),Position=U(0,20,0,280),BackgroundColor3=color("26363d"),
  Font=bold,TextSize=14,TextColor3=color(paper),Text="Close",BorderSizePixel=0,Selectable=true,Modal=true}),8)
 -- Captions: short lines for important sounds, with a direction ("[A door creaks — behind you]").
 local captions=new("Frame",screen,{Name="Captions",BackgroundTransparency=1,Size=U(0,460,0,72),Visible=true})
@@ -362,6 +382,8 @@ local function updateMap(pos,known)
   local r=root(p)
   if p==me or not r or p:GetAttribute("Role")=="Keeper" then continue end
   if not dots[p] then dots[p]=label(field,"",0,0,22,22,23,teal,bold,center) end
+  local st=p:GetAttribute("Status")
+  if st~="Playing" and st~="Down" then continue end
   local down=p:GetAttribute("Status")=="Down"
   local d=dots[p]
   d.Text=down and "+" or "•"
@@ -374,7 +396,6 @@ Players.PlayerRemoving:Connect(function(p) if dots[p] then dots[p]:Destroy() dot
 local flashlight=new("Part",workspace,{Name="Torch",Anchored=true,CanQuery=false,CanTouch=false,CanCollide=false,Size=V(.1,.1,.1),Transparency=1})
 local spot=new("SpotLight",flashlight,{Face=Enum.NormalId.Front,Color=color("ffeac4"),Angle=67,Range=57,Brightness=2.4,Shadows=true})
 local shade=new("ColorCorrectionEffect",Lighting,{Name="Night vision"})
-local keeperTint=new("ColorCorrectionEffect",Lighting,{Name="Keeper vision",Enabled=false,Saturation=-.45,Contrast=.12,TintColor=Color3.fromRGB(255,206,198)})
 local pulse,flash,running,specIndex=0,true,false,1
 local pulseGoal=0
 -- Ghost camera (out or on the bus): free flight, watch only. Keyboard WASD + Q/E + right mouse, pad sticks + triggers,
@@ -396,9 +417,6 @@ local breath=new("ParticleEmitter",breathPoint,{Name="Breath fog",Texture="rbxas
  Lifetime=NumberRange.new(.9,1.3),Speed=NumberRange.new(.9,1.4),SpreadAngle=Vector2.new(14,14),Drag=2.5,
  Acceleration=V(0,.35,0),EmissionDirection=Enum.NormalId.Front,ZOffset=-.5})
 local nextBreath=0
--- The Night Caller player never sees or hears his own model.
-local calmToken=Instance.new("Part")
-calmToken:SetAttribute("Mode","Quiet")
 
 -- Tonight's twist (Night attr Modifier), announced when the night starts.
 local modifierText={ThickFog="Thick fog tonight  •  Stay near the lamps",TwoVoices="Two voices tonight  •  They call in pairs",
@@ -574,15 +592,17 @@ local flickerButton=toggleRow(92,"Reduce flicker")
 flickerButton.Name="ReduceFlicker"
 local captionButton=toggleRow(132,"Captions")
 captionButton.Name="Captions"
-label(settings,"Brightness",20,172,170,24,15,paper,plain)
-local brightValue=label(settings,"50%",196,172,84,24,14,gold,mono,Enum.TextXAlignment.Right)
+local guideButton=toggleRow(172,"Minimal guide")
+guideButton.Name="MinimalGuide"
+label(settings,"Brightness",20,212,170,24,15,paper,plain)
+local brightValue=label(settings,"50%",196,212,84,24,14,gold,mono,Enum.TextXAlignment.Right)
 local function stepButton(x,text)
- return bevel(new("TextButton",settings,{Size=U(0,34,0,30),Position=U(0,x,0,200),BackgroundColor3=color("26363d"),
+ return bevel(new("TextButton",settings,{Size=U(0,34,0,30),Position=U(0,x,0,240),BackgroundColor3=color("26363d"),
   Font=bold,TextSize=18,TextColor3=color(paper),Text=text,BorderSizePixel=0,Selectable=true}),8)
 end
 local dimmer,brighter=stepButton(20,"−"),stepButton(246,"+")
 dimmer.Name="Dimmer" brighter.Name="Brighter"
-local track=bevel(new("TextButton",settings,{Name="BrightnessTrack",Size=U(0,190,0,30),Position=U(0,56,0,200),BackgroundColor3=color("1b2a31"),
+local track=bevel(new("TextButton",settings,{Name="BrightnessTrack",Size=U(0,190,0,30),Position=U(0,56,0,240),BackgroundColor3=color("1b2a31"),
  Text="",AutoButtonColor=false,BorderSizePixel=0,Selectable=false}),8)
 local rail=bevel(box(track,10,13,170,4,"45565b"),2)
 local knob=dot(rail,18,gold)
@@ -595,6 +615,7 @@ end
 local function showSettings()
  paintToggle(flickerButton,mine("ReduceFlicker")==true)
  paintToggle(captionButton,mine("Captions")==true)
+ paintToggle(guideButton,mine("MinimalGuide")==true)
  local v=tonumber(mine("Brightness")) or .5
  brightValue.Text=math.round(v*100).."%"
  knob.Position=U(math.clamp(v,0,1),0,.5,0)
@@ -611,10 +632,11 @@ local function setSetting(k,v)
  end
  signal:FireServer("Setting",k,v)
 end
-for _,k in {"ReduceFlicker","Captions","Brightness"} do me:GetAttributeChangedSignal(k):Connect(showSettings) end
+for _,k in {"ReduceFlicker","Captions","Brightness","MinimalGuide"} do me:GetAttributeChangedSignal(k):Connect(showSettings) end
 showSettings()
 flickerButton.Activated:Connect(function() setSetting("ReduceFlicker",mine("ReduceFlicker")~=true) end)
 captionButton.Activated:Connect(function() setSetting("Captions",mine("Captions")~=true) end)
+guideButton.Activated:Connect(function() setSetting("MinimalGuide",mine("MinimalGuide")~=true) end)
 local function nudge(d) setSetting("Brightness",math.clamp(math.round(((tonumber(mine("Brightness")) or .5)+d)*20)/20,0,1)) end
 dimmer.Activated:Connect(function() nudge(-.05) end)
 brighter.Activated:Connect(function() nudge(.05) end)
@@ -734,6 +756,9 @@ function showUnleashed()
  end)
 end
 end
+-- Guidance state and functions (filled in further down, see "Guidance").
+local guide,updateMarker,tip,minimal,holdWord
+local G={lockHint=nil,queue={},tipUntil=0,current=nil,tip=nil} -- lockHint = {id, where, holder, untilClock}
 local function capturedNear(p,pos)
  local cam=workspace.CurrentCamera
  if p==me or not cam or typeof(pos)~="Vector3" then return end
@@ -746,7 +771,7 @@ local function capturedNear(p,pos)
   toast(who.." was taken.",3)
  end
 end
-signal.OnClientEvent:Connect(function(kind,a,b)
+signal.OnClientEvent:Connect(function(kind,a,b,c)
  if kind=="News" then toast(a)
  elseif kind=="Door" then if a then Score.door(a,b) end
  elseif kind=="Glass" and a then
@@ -765,10 +790,17 @@ signal.OnClientEvent:Connect(function(kind,a,b)
   gui:SetAttribute("LastUnleashed",os.clock())
  elseif kind=="Search" then toast("Footsteps outside… he is checking the hiding places.",4)
  elseif kind=="Caught" then
-  -- Darkness and a whisper: the flashlight dies, the screen goes black, a voice right at your ear, then you're down.
   map.Visible=false sprint(false)
-  fadeAt=os.clock()
   local whispered=type(Score.whisper)=="function"
+  if a==true then
+   -- The final catch: no blackout yet. A whisper at your ear, then the camera pulls out of your head and you watch
+   -- yourself being dragged into the fog (see takenView); the screen goes black as the mist closes.
+   if whispered then Score.whisper() else Score.caught() end
+   gui:SetAttribute("LastCaught",os.clock())
+   return
+  end
+  -- Darkness and a whisper: the flashlight dies, the screen goes black, a voice right at your ear, then you're down.
+  fadeAt=os.clock()
   if whispered then Score.whisper() else Score.caught() end
   local at=fadeAt
   task.delay(1.6,function()
@@ -777,6 +809,10 @@ signal.OnClientEvent:Connect(function(kind,a,b)
    if whispered then Score.caught() end
   end)
   gui:SetAttribute("LastCaught",os.clock())
+ elseif kind=="Locked" and type(a)=="string" then
+  -- You tried a locked door: the guide points at its key for a while.
+  G.lockHint={id=a,where=b,holder=c,untilClock=os.clock()+45}
+  if tip then tip("locked","Locked doors need their key. Follow the marker to it.") end
  elseif kind=="Captured" then capturedNear(a,b)
  elseif kind=="Ping" then showPing(a,b)
  elseif kind=="Hide" then startHiding(a)
@@ -798,7 +834,13 @@ local cueText={Door="A door creaks",Glass="Tapping on glass",Footsteps="Footstep
  Whisper="A whisper at your ear",Mimic="A voice calls out",Crows="Crows burst into the air",Phone="A phone rings",Alarm="A car alarm wails",
  Dog="A dog barks",Howl="A distant howl",Lamp="A streetlight pops",Blackout="The lights die",Siren="A siren wails",Horn="The bus horn sounds",
  Captured="Someone cries out",Ping="Ping",Walkie="Walkie static",Heartbeat="Your heartbeat pounds",Switch="A switch clunks",Power="Power hums back on",
- Splash="Splashing through water",Unleashed="A deep groan rolls across the whole town"}
+ Splash="Splashing through water",Unleashed="A deep groan rolls across the whole town",
+ Lunge="Something lunges",Grab="Claws seize someone",Drag="Something is dragged across the ground",Collapse="A body hits the ground",
+ Crawl="Someone crawls",Groan="A long groan echoes through the valley",Shriek="A piercing shriek",
+ Click="Wet clicking in the dark",Rattle="Something rattles a hiding place",Taken="A far, long cry fades into the mist",
+ Rattling="A locked door rattles",Locked="A locked door rattles",Fuse="A fuse snaps into place",Relay="A relay lever clanks",Jump="Feet land hard",
+ Wade="Wading through water",Battery="Your flashlight flickers low",Key="Keys jingle",Scream="A scream in the distance",Thud="A heavy thud",
+ Scrape="Something scrapes the ground",Creak="Floorboards creak",Knock="Knocking"}
 local function direction(pos)
  local cam=workspace.CurrentCamera
  if typeof(pos)~="Vector3" or not cam then return nil end
@@ -837,57 +879,212 @@ me:GetAttributeChangedSignal("Keys"):Connect(function()
  if #k>#heldKeys then Score.keys() toast("Picked up a key.",2.5) end
  heldKeys=k
 end)
--- Survivors the Night Caller player can see through walls after a Blackout (local Highlights).
+-- The Night Caller player's view of survivors (local Highlights): a soft warm glow on survivors within 140 studs that
+-- he could actually see (Occluded depth), brighter when their flashlight is on; through walls (AlwaysOnTop, named
+-- "Revealed") while they are Revealed (Blackout, or sprinting / wading / loud near him). At most 24 (engine limit 31).
 local marks={}
 local function updateReveals()
- local keeper=isKeeper()
+ local keeper=isKeeper() and mine("Status")=="Playing"
+ local cam=workspace.CurrentCamera
+ local eye=cam and cam.CFrame.Position
+ local list={}
  for _,p in Players:GetPlayers() do
-  local want=keeper and p~=me and p:GetAttribute("Revealed")==true and p.Character
-  local h=marks[p]
-  if want and not (h and h.Parent==p.Character) then
-   if h then h:Destroy() end
-   marks[p]=new("Highlight",p.Character,{Name="Revealed",FillColor=color(alert),FillTransparency=.55,OutlineColor=color(paper),DepthMode=Enum.HighlightDepthMode.AlwaysOnTop})
-  elseif not want and h then h:Destroy() marks[p]=nil end
- end
-end
-local function guide(camera,r)
- local point,target,kind,dist=nil,nil,nil,math.huge
- local function consider(p,titleText,taskType,priority)
-  local d=(r.Position-p.Position).Magnitude
-  if priority+d<dist then point,target,kind,dist=p,titleText,taskType,priority+d end
- end
- for _,p in Players:GetPlayers() do
-  if p:GetAttribute("Status")=="Down" and root(p) then consider(root(p),p.DisplayName,"Help up",-1200) end
- end
- local stop=busPart()
- if get("Power")==3 and stop then
-  consider(stop,"South stop",get("Bus") and "Board Route 07" or "Meet the bus",0)
- else
-  for p in markers do
-   if p.Parent and p:GetAttribute("Mode")=="Ready" and known(p) then
-    if p.Parent==relays then consider(p,p.Name.." relay","Energize",-24)
-    else consider(p,p.Name,"Repair",0) end
-   end
+  local c=p.Character
+  local r=c and c:FindFirstChild("HumanoidRootPart")
+  local st=p:GetAttribute("Status")
+  local revealed=p:GetAttribute("Revealed")==true
+  if keeper and p~=me and r and eye and p:GetAttribute("Role")~="Keeper" and (st=="Playing" or st=="Down") then
+   local d=(r.Position-eye).Magnitude
+   if revealed or (d<=140 and p:GetAttribute("Hiding")~=true) then table.insert(list,{p=p,c=c,d=d,revealed=revealed}) end
   end
  end
- if not point then
-  goalTitle.Text="Search   /   Amber fuse boxes indoors"
+ table.sort(list,function(a,b) return a.d<b.d end)
+ local want={}
+ for i,v in list do if i<=24 then want[v.p]=v end end
+ for p,h in marks do
+  if not want[p] or h.Parent~=want[p].c then h:Destroy() marks[p]=nil end
+ end
+ for p,v in want do
+  local h=marks[p]
+  if not h then
+   h=new("Highlight",v.c,{Name="Warm",FillColor=Color3.fromRGB(255,164,92),OutlineColor=Color3.fromRGB(255,214,160)})
+   marks[p]=h
+  end
+  local lit=p:GetAttribute("LightOn")==true
+  h.Name=v.revealed and "Revealed" or "Warm"
+  h.DepthMode=v.revealed and Enum.HighlightDepthMode.AlwaysOnTop or Enum.HighlightDepthMode.Occluded
+  h.FillColor=v.revealed and Color3.fromRGB(255,120,84) or Color3.fromRGB(255,164,92)
+  h.FillTransparency=if v.revealed then .45 elseif lit then .62 else .8
+  h.OutlineTransparency=if v.revealed then 0 elseif lit then .35 else .6
+ end
+ gui:SetAttribute("WarmMarks",#list)
+end
+-- Guidance: the NEXT thing to do and where it is. A downed teammate comes first, then the bus once every district is
+-- lit, then a ready relay, then the nearest ready fuse box (or the key for the locked house it is in). Trying a locked
+-- door points you to its key for a while. Never points at the Night Caller.
+do
+local ui={}
+ui.anchor=new("Part",workspace,{Name="GuideMarker",Anchored=true,CanCollide=false,CanQuery=false,CanTouch=false,
+ Transparency=1,Size=V(.2,.2,.2),Locked=true})
+ui.waypoint=new("BillboardGui",ui.anchor,{Name="Waypoint",AlwaysOnTop=true,Size=U(0,150,0,74),LightInfluence=0,
+ MaxDistance=1e5,Enabled=false,ClipsDescendants=false})
+ui.ring=new("Frame",ui.waypoint,{Name="Ring",AnchorPoint=Vector2.new(.5,.5),Position=U(.5,0,0,20),Size=U(0,22,0,22),
+ Rotation=45,BackgroundColor3=color(gold),BackgroundTransparency=.1,BorderSizePixel=0})
+new("UIStroke",ui.ring,{Color=color(ink),Thickness=2})
+ui.label=new("TextLabel",ui.waypoint,{Name="Label",Text="",Font=bold,TextSize=15,TextColor3=color(paper),TextStrokeTransparency=.25,
+ BackgroundTransparency=1,Size=U(1,0,0,20),Position=U(0,0,0,38)})
+ui.dist=new("TextLabel",ui.waypoint,{Name="Distance",Text="",Font=mono,TextSize=14,TextColor3=color(gold),TextStrokeTransparency=.25,
+ BackgroundTransparency=1,Size=U(1,0,0,16),Position=U(0,0,0,56)})
+ui.arrow=new("Frame",fx,{Name="GuideArrow",AnchorPoint=Vector2.new(.5,.5),Size=U(0,70,0,70),BackgroundTransparency=1,Visible=false,ZIndex=3})
+ui.head=new("TextLabel",ui.arrow,{Name="Head",Text="➤",Font=bold,TextSize=38,TextColor3=color(gold),TextStrokeTransparency=.2,
+ BackgroundTransparency=1,AnchorPoint=Vector2.new(.5,.5),Position=U(.5,0,.5,-6),Size=U(0,44,0,44),ZIndex=3})
+ui.arrowDist=new("TextLabel",ui.arrow,{Name="Distance",Text="",Font=mono,TextSize=14,TextColor3=color(paper),TextStrokeTransparency=.2,
+ BackgroundTransparency=1,Position=U(0,-15,1,-16),Size=U(1,30,0,16),ZIndex=3})
+function minimal() return mine("MinimalGuide")==true end
+local function metres(studs) return math.floor(studs*.28+.5).." m" end
+local function hasKey(id)
+ local k=mine("Keys")
+ return typeof(k)=="string" and (","..k..","):find(","..id..",",1,true)~=nil
+end
+-- Where the key for a lock is: a teammate carrying it, else the key itself (Persistent Keys model).
+local function keyTarget(id)
+ for _,p in Players:GetPlayers() do
+  local k=p:GetAttribute("Keys")
+  if p~=me and typeof(k)=="string" and (","..k..","):find(","..id..",",1,true) and root(p) then return root(p),"with "..p.DisplayName end
+ end
+ local folder=town:FindFirstChild("Keys")
+ for _,part in folder and folder:GetChildren() or {} do
+  if part:IsA("BasePart") and part:GetAttribute("KeyId")==id and not part:GetAttribute("Taken") then
+   local where=part:GetAttribute("Where")
+   return part,typeof(where)=="string" and where or "somewhere in town"
+  end
+ end
+ return nil,"somewhere in town"
+end
+-- Picks the goal: {part, step, title, note (extra), label (for the marker)} or nil.
+local function pickGoal(r)
+ local best,bd=nil,math.huge
+ local function consider(part,score,info)
+  local d=(part.Position-r.Position).Magnitude+score
+  if d<bd then best,bd=info,d info.part=part end
+ end
+ local climax=get("Climax")==true
+ if not climax then
+  for _,p in Players:GetPlayers() do
+   local pr=root(p)
+   if p~=me and pr and p:GetAttribute("Status")=="Down" then
+    local left=math.max(0,(p:GetAttribute("Deadline") or now())-now())
+    consider(pr,-5000,{step="!",title="Help "..p.DisplayName.." up",note=string.format("%ds LEFT",math.ceil(left)),label="Help up"})
+   end
+  end
+  if best then return best end
+ end
+ -- A locked door you just tried: its key (unless you have it now or it was opened).
+ local lockHint=G.lockHint
+ if lockHint and os.clock()<lockHint.untilClock and not hasKey(lockHint.id) then
+  local part,where=keyTarget(lockHint.id)
+  if part then
+   return {part=part,step="1",title="Get the "..lockHint.id.." key",note="KEY "..string.upper(where),label=lockHint.id.." key"}
+  end
+ end
+ local stop=busPart()
+ if (get("Power") or 0)>=3 and stop then
+  local title=climax and "THE BUS LEAVES IN "..clock((get("ClimaxEnd") or now())-now()):gsub("^0","") or (get("Bus") and "Board the bus!" or "Get to the bus stop")
+  return {part=stop,step="3",title=title,note=get("Bus") and "BOARD NOW" or "BUS IN "..clock((get("Arrival") or 0)-now()),label=get("Bus") and "Board" or "Bus stop"}
+ end
+ local need=get("Need") or 0
+ for p in markers do
+  if not p.Parent or p:GetAttribute("Mode")~="Ready" then continue end
+  if p.Parent==relays then
+   consider(p,-30,{step="2",title="Switch on the "..p.Name.." relay",note=string.format("%d OF 3 DISTRICTS LIT",get("Power") or 0),label=p.Name.." relay"})
+  else
+   local name=names[p:GetAttribute("Circuit") or 0] or "town"
+   local info={step="1",title=string.format("Fix the amber fuse boxes in %s (%d of %d)",name,get(name) or 0,need),label="Fuse box"}
+   local lock=p:GetAttribute("Behind")
+   if typeof(lock)=="string" and not hasKey(lock) then
+    -- Inside a locked house: the key first.
+    local part,where=keyTarget(lock)
+    if part then
+     consider(part,15,{step="1",title="Get the "..lock.." key",note="A FUSE BOX IS LOCKED IN "..string.upper(lock).."  •  KEY "..string.upper(where),label=lock.." key"})
+     continue
+    end
+   end
+   consider(p,0,info)
+  end
+ end
+ return best
+end
+local tipsShown={}
+function tip(id,text)
+ if tipsShown[id] or minimal() or (tonumber(mine("TotalEscapes")) or 0)>0 then return end
+ tipsShown[id]=true
+ table.insert(G.queue,text)
+end
+function holdWord()
+ local k=Input.PreferredInput
+ return k==Enum.PreferredInput.Touch and "Tap and hold" or k==Enum.PreferredInput.Gamepad and "Hold X" or "Hold E"
+end
+local function pointArrow(cam,pos,dist)
+ local vp=cam.ViewportSize
+ local v,on=cam:WorldToViewportPoint(pos)
+ local margin=60
+ if on and v.X>margin and v.X<vp.X-margin and v.Y>margin and v.Y<vp.Y-margin then ui.arrow.Visible=false return false end
+ local rel=cam.CFrame:PointToObjectSpace(pos)
+ local d=Vector2.new(rel.X,-rel.Y)
+ if rel.Z>0 and d.Magnitude<.1 then d=Vector2.new(0,1) end
+ if d.Magnitude<1e-3 then d=Vector2.new(1,0) end
+ local c=vp/2
+ local s=math.min((c.X-margin)/math.max(math.abs(d.X),1e-3),(c.Y-margin)/math.max(math.abs(d.Y),1e-3))
+ local p=c+d*s
+ ui.arrow.Position=U(0,p.X,0,p.Y)
+ ui.head.Rotation=math.deg(math.atan2(d.Y,d.X))
+ ui.arrowDist.Text=metres(dist)
+ ui.arrow.Visible=true
+ return true
+end
+function guide(camera,r)
+ local g=pickGoal(r)
+ G.current=g
+ if not g then
+  card.step("1")
+  goalTitle.Text="Search the houses for amber fuse boxes"
   goalNote.Text=(Input.PreferredInput==Enum.PreferredInput.Gamepad and "D-PAD UP" or Input.PreferredInput==Enum.PreferredInput.Touch and "TAP PING" or "G").."   •   PING WHAT YOU FIND"
   return
  end
- local delta=point.Position-r.Position
+ local point=g.part.Position
+ local delta=point-r.Position
  local rel=camera.CFrame:VectorToObjectSpace(delta)
  local deg=math.deg(math.atan2(rel.X,-rel.Z))
  local dir=if math.abs(deg)<17 then "AHEAD" elseif math.abs(deg)>150 then "BEHIND" elseif deg<0 then "<  LEFT" else "RIGHT  >"
- goalTitle.Text=kind.."   /   "..target
- local extra=if get("Power")==3 and not get("Bus") then "   •   "..clock((get("Arrival") or 0)-now()) else ""
+ card.step(g.step)
+ goalTitle.Text=g.title
+ local extra=g.note and g.note~="" and "   •   "..g.note or ""
  if get("UnleashedAt") and not get("Climax") then extra=extra.."   •   HE IS UNLEASHED" end
- if get("Climax") then
-  -- The final run: the bus leaves at ClimaxEnd whoever is aboard.
-  goalTitle.Text="THE BUS LEAVES IN "..clock((get("ClimaxEnd") or now())-now()):gsub("^0","")
-  extra=get("Bus") and "   •   BOARD NOW" or extra
+ goalNote.Text=string.format("%s   •   %s%s",dir,metres(delta.Magnitude),extra)
+end
+-- The marker and edge arrow follow the current goal (full guide only; never while hiding, down or on the map).
+function updateMarker(cam,on)
+ local g=G.current
+ local part=g and g.part
+ if not on or not part or not part.Parent or minimal() then
+  ui.waypoint.Enabled=false ui.arrow.Visible=false
+  gui:SetAttribute("Waypoint","")
+  return
  end
- goalNote.Text=string.format("%s   •   %d studs%s",dir,math.floor(delta.Magnitude+.5),extra)
+ local r=root(me)
+ local dist=r and (part.Position-r.Position).Magnitude or 0
+ local top=part.Position+V(0,(part:IsA("BasePart") and part.Size.Y/2 or 0)+2.2,0)
+ ui.anchor.CFrame=CFrame.new(top)
+ local near=dist<7
+ ui.waypoint.Enabled=not near
+ local beat=.5+.5*math.sin(os.clock()*(reduced() and 2 or 5))
+ ui.ring.Size=U(0,20+beat*8,0,20+beat*8)
+ ui.ring.BackgroundTransparency=.05+beat*.25
+ ui.label.Text=g.label or ""
+ ui.dist.Text=metres(dist)
+ if near then ui.arrow.Visible=false else pointArrow(cam,top,dist) end
+ gui:SetAttribute("Waypoint",(g.label or "").."@"..math.floor(dist))
+end
 end
 local function cinematic(cam)
  local a=os.clock()*.056
@@ -966,6 +1163,57 @@ local function follow(cam,dt)
  cam.CFrame=specCF
  return "Watching   /   "..target.DisplayName
 end
+-- Your final catch, seen from outside: the camera pulls out of your head over 1.3 s and watches your body being
+-- dragged off (the server moves the root along TakenStart -> TakenStart + (TakenTo - TakenFrom)); the screen goes
+-- black over the last second, then you wake up as a ghost. Down: the view drops to the ground (Humanoid.CameraOffset).
+local takenView,victimVeil
+do
+ local from,settled=nil,nil
+ local filter=RaycastParams.new()
+ filter.FilterType=Enum.RaycastFilterType.Include
+ filter.FilterDescendantsInstances={town,workspace.Terrain}
+ filter.IgnoreWater=true
+ function takenView(cam,dt,r)
+  local el=now()-(tonumber(mine("TakenAt")) or now())
+  local a,b,start=mine("TakenFrom"),mine("TakenTo"),mine("TakenStart")
+  local D=(typeof(a)=="Vector3" and typeof(b)=="Vector3") and (b-a)*V(1,0,1) or V()
+  local dir=D.Magnitude>.5 and D.Unit or (r.CFrame.LookVector*V(1,0,-1))
+  if dir.Magnitude<.1 then dir=V(0,0,-1) end
+  dir=dir.Unit
+  local side=V(-dir.Z,0,dir.X)
+  local origin=typeof(start)=="Vector3" and start or r.Position
+  from=from or cam.CFrame
+  -- Behind the spot you were taken from (opposite the pull), to one side and above; it drifts a little after you.
+  local spot=origin-dir*7+side*4.5+V(0,5.5,0)+(r.Position-origin)*.3
+  local look=r.Position-V(0,1.2,0)
+  local hit=workspace:Raycast(look,spot-look,filter)
+  if hit then spot=hit.Position+(look-spot).Unit*.6 end
+  local want=CFrame.lookAt(spot,look)
+  settled=settled and settled:Lerp(want,1-math.exp(-dt*5)) or want
+  local f=math.clamp(el/1.3,0,1)
+  f=f*f*(3-2*f)
+  cam.CameraType=Enum.CameraType.Scriptable
+  cam.CFrame=from:Lerp(settled,f)
+  -- First person hid your own body; show it (Bodies.client fades it into the mist over the last second).
+  local dur=(Config.Taken or {}).Duration or 4.2
+  if el<dur-1.2 and r.Parent then
+   for _,o in r.Parent:GetDescendants() do
+    if o:IsA("BasePart") and o.LocalTransparencyModifier>0 then o.LocalTransparencyModifier=0 end
+   end
+  end
+ end
+ -- How visible the world is for the victim (1 = clear): black over the drag's last second, back in as a ghost.
+ function victimVeil(status)
+  local at=tonumber(mine("TakenAt"))
+  if status~="Taken" then from,settled=nil,nil end
+  if not at then return 1 end
+  local dur=(Config.Taken or {}).Duration or 4.2
+  local el=now()-at
+  if status=="Taken" then return 1-math.clamp((el-(dur-1.1))/1,0,1) end
+  if status=="Out" and el<dur+2 then return math.clamp((el-dur-.4)/1.2,0,1) end
+  return 1
+ end
+end
 local lastPhase,lastStatus,update="", "",0
 local function inputKind()
  if gui:GetAttribute("ForceTouch") then return "touch" end
@@ -1012,20 +1260,31 @@ local function layout(w,h)
   pack.Position=U(0,w-16-144*s,0,12+(132+48)*s)
   gear.Position=U(0,w-16-144*s-8-40*s,0,12+132*s)
  end
- local g=math.min(s,(w-26)/404)
- gs.Scale=g
- goal.Position=U(0,w/2-202*g,0,h-20-60*g)
- local n=math.min(s,(w-24)/460)
- ns.Scale=n
- note.Position=U(0,w/2-230*n,0,h-20-60*g-8-36*n)
- stamina.Position=U(0,w/2-92,0,h-11)
  if get("Phase")~="Night" then gear.Position=U(0,w-16-40*s,0,12) end
  local cw,ch=chatZone(w,h,touch)
+ -- Objective card: top band between the chat window and the district panel when it fits at a readable size,
+ -- else bottom centre (where the toast and captions stack above it).
+ local cardH=goal.Size.Y.Offset
+ local left=(cw>0 and cw+12 or 16)
+ local right=w-16-248*s-12-(compact and 152*s or 0) -- compact: the pack sits left of the district panel
+ local gTop=math.min(s*1.05,(right-left)/card.w,(h*.2)/cardH)
+ card.top=gTop>=.72
+ -- Bottom: centred, but kept left of the action buttons (bottom right).
+ local edge=w-16-(((compact and #shown>4) and 312 or 206)*s)-12
+ local g=card.top and gTop or math.min(s,(edge-16)/card.w)
+ gs.Scale=g
+ if card.top then goal.Position=U(0,left+(right-left)/2-card.w*g/2,0,12)
+ else goal.Position=U(0,math.max(16,math.min(w/2-card.w*g/2,edge-card.w*g)),0,h-20-cardH*g) end
+ local bottomUsed=card.top and 0 or cardH*g+8
+ local n=math.min(s,(w-24)/460)
+ ns.Scale=n
+ note.Position=U(0,w/2-230*n,0,h-20-bottomUsed-36*n)
+ stamina.Position=U(0,w/2-92,0,h-11)
  place(map,ms,510,520,1.32,w,h,cw,ch)
  place(title,ts,528,268,1.22,w,h,cw,ch)
- place(settings,sps,300,286,s*1.1,w,h,cw,ch)
+ place(settings,sps,300,326,s*1.1,w,h,cw,ch)
  cs.Scale=n
- captions.Position=U(0,w/2-230*n,0,h-20-60*g-8-36*n-6-72*n)
+ captions.Position=U(0,w/2-230*n,0,h-20-bottomUsed-36*n-6-72*n)
  gui:SetAttribute("ChatZone",Vector2.new(cw,ch))
  -- Buttons: 2 columns, bottom-up; keep clear of the touch jump button and the goal panel.
  -- 2 columns; on short screens 5+ buttons (the Night Caller's) go in 3 columns so they stay below the status panels.
@@ -1123,6 +1382,7 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  local live=phase=="Night"
  local playing=live and status=="Playing"
  local down=live and status=="Down"
+ local taken=live and status=="Taken"
  local spectate=watching()
  local keeper=playing and isKeeper()
  local r=root(me)
@@ -1148,6 +1408,7 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
    end
    setLight(not isKeeper())
   elseif lightSent then setLight(false) flash=true end
+  if down and tip then tip("down","You're down. Crawl toward your team: they can help you up.") end
  end
  -- Keepers can't use prompts and hidden players leave with the Exit control, so hide prompts locally for both.
  game:GetService("ProximityPromptService").Enabled=not (hiding or keeper)
@@ -1163,6 +1424,8 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
   hideYaw=math.clamp(hideYaw,-35,35) hidePitch=math.clamp(hidePitch,-20,20)
   cam.CameraType=Enum.CameraType.Scriptable
   cam.CFrame=base*CFrame.Angles(0,math.rad(hideYaw),0)*CFrame.Angles(math.rad(hidePitch),0,0)
+ elseif taken and r then
+  takenView(cam,dt,r)
  elseif (playing or down) and r then
   if cam.CameraType~=Enum.CameraType.Custom or cam.CameraSubject~=r.Parent:FindFirstChildOfClass("Humanoid") then
    cam.CameraSubject=r.Parent:FindFirstChildOfClass("Humanoid")
@@ -1195,8 +1458,18 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  end
  -- Capture: black over 0.6 s, held to 1.6 s (the whisper), then you come to on the ground over 1.2 s.
  local since=os.clock()-fadeAt
- fade.BackgroundTransparency=if since<.6 then 1-since/.6 elseif since<1.6 then 0 else math.min(1,(since-1.6)/1.2)
- drawKeeper(keeper and calmToken or token,dt)
+ local veil=if since<.6 then 1-since/.6 elseif since<1.6 then 0 else math.min(1,(since-1.6)/1.2)
+ fade.BackgroundTransparency=math.min(veil,victimVeil(status))
+ -- The guide marker and edge arrow (every frame so they track smoothly).
+ updateMarker(cam,playing and not keeper and not hiding and not map.Visible and not settings.Visible and r~=nil)
+ -- Down: your eyes drop to the ground while you crawl (first person stays; the body is posed prone by Bodies.client).
+ local myHum=r and r.Parent and r.Parent:FindFirstChildOfClass("Humanoid")
+ if myHum then
+  local low=if down then V(0,-2.4,0) else V()
+  if (myHum.CameraOffset-low).Magnitude>.01 then myHum.CameraOffset=myHum.CameraOffset:Lerp(low,1-math.exp(-dt*(down and 5 or 4))) end
+ end
+ -- The Night Caller player sees his own body in third person (his character stays cloaked on the server).
+ drawKeeper(token,dt)
  local mode=token:GetAttribute("Mode")
  local distance=if live and not keeper and mode and mode~="Quiet" then (cam.CFrame.Position-token.Position).Magnitude else 1e5
  Score.setWeather(get("Weather"))
@@ -1245,7 +1518,6 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  end
  shade.Brightness=-pulse
  shade.Saturation=down and -.8 or -pulse
- keeperTint.Enabled=keeper
  if not down and not hiding then cam.FieldOfView+=((running and 76 or 71)-cam.FieldOfView)*(1-math.exp(-dt*5)) end
  update+=dt
  if update<.1 then return end
@@ -1267,13 +1539,15 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
   if os.clock()>=l.expires or mine("Captions")~=true then l.label:Destroy() table.remove(captionLines,i) end
  end
  captions.Visible=not inIntro
+ -- Being taken: a clean cutaway, no HUD.
+ if taken then clear=false end
  hud.Visible=live and clear
  tally.Parent.Visible=live and clear
  pack.Visible=(playing or down) and clear and not keeper
  gear.Visible=not map.Visible and not inIntro and not (lobbyGui and lobbyGui.Enabled and lobbyGui:GetAttribute("CardOpen"))
  goal.Visible=live and clear
  note.Visible=live and clear and os.clock()<newsEnd
- reticle.Visible=playing and clear and not hiding
+ reticle.Visible=playing and clear and not hiding and not keeper
  stamina.Visible=playing and clear and not hiding
  bar.Size=U(energy/100,0,1,0)
  bar.BackgroundColor3=color(energy<28 and alert or teal)
@@ -1287,32 +1561,32 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
   table.insert(shown,b)
  end
  if clear then
-  if hiding then show(exitButton,hint("E","B").."Leave",false)
+  if hiding then show(allButtons.Leave,hint("E","B").."Leave",false)
   elseif keeper then
    local wait=math.max(0,(mine("BlackoutAt") or 0)-now())
-   show(mapButton,hint("M","B")..(map.Visible and "Close" or "Map"))
-   show(runButton,hint("Shift","L3")..(running and "Run •" or "Run"),running)
-   show(strikeButton,hint("Click","RT").."Strike",true)
-   show(blackoutButton,hint("Q","LT")..(wait>0 and string.format("Dark %d",math.ceil(wait)) or "Blackout"),wait<=0)
+   show(allButtons.Map,hint("M","B")..(map.Visible and "Close" or "Map"))
+   show(allButtons.Run,hint("Shift","L3")..(running and "Run •" or "Run"),running)
+   show(allButtons.Strike,hint("Click","RT").."Strike",true)
+   show(allButtons.Blackout,hint("Q","LT")..(wait>0 and string.format("Dark %d",math.ceil(wait)) or "Blackout"),wait<=0)
    local callWait=math.max(0,(mine("CallAt") or 0)-now())
-   show(callButton,hint("C","X")..(callWait>0 and string.format("Call %d",math.ceil(callWait)) or "Call"),callWait<=0)
+   show(allButtons.Call,hint("C","X")..(callWait>0 and string.format("Call %d",math.ceil(callWait)) or "Call"),callWait<=0)
   elseif playing then
-   show(mapButton,hint("M","B")..(map.Visible and "Close" or "Map"))
-   show(lampButton,hint("F","Y").."Light",flash)
-   show(pingButton,hint("G","↑").."Ping")
-   show(runButton,hint("Shift","L3")..(running and "Run •" or "Run"),running)
+   show(allButtons.Map,hint("M","B")..(map.Visible and "Close" or "Map"))
+   show(allButtons.Light,hint("F","Y").."Light",flash)
+   show(allButtons.Ping,hint("G","↑").."Ping")
+   show(allButtons.Run,hint("Shift","L3")..(running and "Run •" or "Run"),running)
   elseif spectate then
    if not freeCam then
-    show(prevButton,hint("Q","LB").."Prev")
-    show(nextButton,hint("E","RB").."Next")
+    show(allButtons.Prev,hint("Q","LB").."Prev")
+    show(allButtons.Next,hint("E","RB").."Next")
    end
-   show(flyButton,hint("F","Y")..(freeCam and "Follow" or "Fly"),freeCam)
+   show(allButtons.Fly,hint("F","Y")..(freeCam and "Follow" or "Fly"),freeCam)
   end
  end
  for _,btn in allButtons do btn.Visible=table.find(shown,btn)~=nil end
  buttons.Visible=#shown>0
- lampButton.TextColor3=color(flash and gold or muted)
- runButton.TextColor3=color(running and teal or paper)
+ allButtons.Light.TextColor3=color(flash and gold or muted)
+ allButtons.Run.TextColor3=color(running and teal or paper)
  layout(area.X,area.Y)
  -- Pack contents.
  charge.Size=U(b or 1,0,1,0)
@@ -1333,27 +1607,49 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
    district[i].TextColor3=color(modeRelay=="Done" and teal or gold)
   end
   tally.Text=string.format("%02d UP  %02d SAFE",get("Alive") or 0,get("Escaped") or 0)
+  if spectate then card.step(nil) end
   if down and r then
    local prompt=r:FindFirstChild("Rescue")
    if prompt then prompt.Enabled=false end
-   goalTitle.Text=get("Roster")==1 and "Catching your breath" or "Waiting for a teammate"
-   goalNote.Text="ONE RESCUE   /   "..clock((mine("Deadline") or now())-now())
+   card.step("!")
+   goalTitle.Text=get("Roster")==1 and "Catching your breath" or "You're down  •  Crawl to your team"
+   goalNote.Text=(get("Roster")==1 and "BACK ON YOUR FEET IN " or "A TEAMMATE CAN HELP YOU UP   /   ")..clock((mine("Deadline") or now())-now())
   elseif hiding then
+   card.step(nil)
    goalTitle.Text="Hiding   /   Hold still"
    goalNote.Text=distance<45 and "HE IS CLOSE" or "LISTEN FOR HIS STEPS"
   elseif keeper then
+   card.step(nil)
    goalTitle.Text="The Night Caller   /   Hunt them"
    local wait=math.max(0,(mine("BlackoutAt") or 0)-now())
    goalNote.Text=wait>0 and "BLACKOUT IN "..math.ceil(wait).."s" or "BLACKOUT READY   •   KILLS THEIR LIGHTS"
   elseif playing and r then
    if map.Visible then updateMap(r.Position,known) else guide(cam,r) end
   end
+  -- First-night tips: short, one at a time, under the objective.
+  if playing and not keeper and r then
+   tip("marker","Follow the gold marker: it always shows your next job.")
+   local g=G.current
+   if g and g.step=="1" and g.label=="Fuse box" and g.part and (g.part.Position-r.Position).Magnitude<16 then tip("fuse",holdWord().." at the amber fuse box to repair it.") end
+   if g and g.step=="2" then tip("relay","A district's boxes are fixed: switch on its relay to light it up.") end
+   if g and g.step=="!" then tip("rescue",holdWord().." on a downed teammate to help them up.") end
+   if g and g.step=="3" then tip("bus","Every district is lit. Get to the bus stop and board!") end
+   if running then tip("noise","Running is loud and he comes to noise. Walk when he is near.") end
+   if (b or 1)<.3 then tip("battery","Your light is fading. Batteries glow on shelves and tables.") end
+   if dreadLevel>.35 then tip("hide","He's close. Hide in a wardrobe or shed, or break his line of sight.") end
+  end
+  if os.clock()>=G.tipUntil then
+   G.tip=table.remove(G.queue,1)
+   G.tipUntil=G.tip and os.clock()+7 or 0
+  end
  else
   if phase=="Results" then
    local m=get("Mode")
    heading.Text=if m=="Hunter" and role()=="Keeper" then ((get("Escaped") or 0)==0 and "NONE GOT AWAY" or "THEY GOT AWAY") elseif status=="Escaped" then "YOU MADE IT"
     elseif (get("ClimaxEnd") or 0)>0 then "THE BUS LEFT" else "LAST CALL"
-   intro.Text=string.format("%d of %d boarded Route 07.  %d of 3 districts got their lights back.",get("Escaped") or 0,get("Roster") or 0,get("Power") or 0)
+   local you=if m=="Hunter" and role()=="Keeper" then "" elseif status=="Escaped" then "  You made the bus."
+    elseif mine("TakenAt") then "  The mist took you." else "  You missed the bus."
+   intro.Text=string.format("%d of %d boarded Route 07.  %d of 3 districts got their lights back.",get("Escaped") or 0,get("Roster") or 0,get("Power") or 0)..you
    foot.Text="NEXT NIGHT   /   "..remaining
   else
    heading.Text="LAST BUS"
@@ -1366,8 +1662,14 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  gui:SetAttribute("LightEnabled",spot.Enabled)
  gui:SetAttribute("LightColor",spot.Color:ToHex())
  gui:SetAttribute("Muffled",Score.hiding)
- gui:SetAttribute("KeeperVision",keeperTint.Enabled)
+ gui:SetAttribute("KeeperVision",keeper) -- predator sight itself lives in Graphics.client (Astra)
  gui:SetAttribute("Toast",note.Visible and news.Text or "")
+ local tipText=live and (playing or down) and not keeper and not minimal() and G.tip or nil
+ card.tipLine.Text=tipText and "TIP   "..tipText or ""
+ card.tipLine.Visible=tipText~=nil
+ goal.Size=U(0,card.w,0,tipText and 100 or 74)
+ gui:SetAttribute("Tip",tipText or "")
+ gui:SetAttribute("GoalTop",card.top)
  gui:SetAttribute("Goal",goalTitle.Text)
  gui:SetAttribute("GoalNote",goalNote.Text)
  gui:SetAttribute("FreeCam",freeCam and spectate)

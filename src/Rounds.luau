@@ -50,6 +50,20 @@ local function reset(p)
  for k,v in {Ready=false,Vote="",DiffVote="",Hiding=false,Noise=0,LightOn=false,Battery=Config.Battery.Max,Keys="",Walkie=false,Role="Survivor",Revealed=false,BlackoutAt=0,CallAt=0,Wading=false} do
   p:SetAttribute(k,v)
  end
+ for _,k in {"DownAt","StoodAt","TakenAt","TakenFrom","TakenTo","TakenStart","Deadline"} do p:SetAttribute(k,nil) end
+end
+-- The Night Caller player sees the night in third person (his own long-armed body); everyone else stays first person.
+local StarterPlayer=game:GetService("StarterPlayer")
+local function thirdPerson(p,on)
+ if on then
+  p.CameraMode=Enum.CameraMode.Classic
+  p.CameraMaxZoomDistance=16
+  p.CameraMinZoomDistance=8
+ else
+  p.CameraMode=StarterPlayer.CameraMode
+  p.CameraMaxZoomDistance=StarterPlayer.CameraMaxZoomDistance
+  p.CameraMinZoomDistance=StarterPlayer.CameraMinZoomDistance
+ end
 end
 local spawnLobby
 local function joined(p)
@@ -133,6 +147,7 @@ local function keysOf(p)
 end
 -- Doors and locks -------------------------------------------------------------------------------------------
 local unlocked={}
+local markBehind=function() end -- set once the doors are read (below)
 local function label(d)
  local use=d.panel.Use
  if d.lockId and not unlocked[d.lockId] then
@@ -185,6 +200,7 @@ local function lockAll(on)
   end
   label(d)
  end
+ markBehind()
 end
 local function unlock(id)
  unlocked[id]=true
@@ -195,6 +211,37 @@ local function unlock(id)
    label(d)
   end
  end
+ markBehind()
+end
+-- Where something is, in words: the house (Lots model named for its site) it sits in, else the nearest district relay.
+local function placeName(pos)
+ local best,bd
+ local lots=town:FindFirstChild("Lots")
+ for _,lot in lots and lots:GetChildren() or {} do
+  if lot:IsA("Model") then
+   local d=((lot:GetPivot().Position-pos)*Vector3.new(1,0,1)).Magnitude
+   if d<34 and (not bd or d<bd) then best,bd=lot.Name,d end
+  end
+ end
+ if best then return "in "..best end
+ local relays=town:FindFirstChild("Relays")
+ for _,r in relays and relays:GetChildren() or {} do
+  if r:IsA("BasePart") then
+   local d=(r.Position-pos).Magnitude
+   if not bd or d<bd then best,bd=r.Name,d end
+  end
+ end
+ return best and "near the "..best.." relay" or "somewhere in town"
+end
+-- Where the key for a lock is right now: (words, player holding it or nil).
+local function keyWhere(id)
+ for p,e in crew do
+  if e.keys and e.keys[id] and (e.status=="Playing" or e.status=="Down") then return "with "..p.DisplayName,p end
+ end
+ for _,part in keys:GetChildren() do
+  if part:GetAttribute("KeyId")==id then return placeName(part.Position),nil end
+ end
+ return "somewhere in town",nil
 end
 for _,model in town.Doors:GetChildren() do
  local panel=model.Panel
@@ -208,7 +255,11 @@ for _,model in town.Doors:GetChildren() do
   if not canUse(p,panel) then return end
   if d.lockId and not unlocked[d.lockId] then
    if not crew[p].keys[d.lockId] then
-    signal:FireClient(p,"News","Locked  •  Find the "..d.lockId.." key")
+    -- The rattle (World.client animates it) and a pointer to the matching key (Nightfall's guide follows it).
+    panel:SetAttribute("RattleAt",now())
+    local where,holder=keyWhere(d.lockId)
+    signal:FireClient(p,"News","Locked  •  The "..d.lockId.." key is "..where)
+    signal:FireClient(p,"Locked",d.lockId,where,holder)
     return
    end
    unlock(d.lockId)
@@ -217,6 +268,15 @@ for _,model in town.Doors:GetChildren() do
   noise(p,.45)
   setDoor(d,not d.open)
  end)
+end
+-- Fuse boxes inside a locked house carry attr Behind = the lock id while it is locked (the guide sends you to the key).
+local lockedSite={}
+for _,d in doors do if d.lockId then lockedSite[d.site]=d.lockId lockedSite[d.lockId]=d.lockId end end
+markBehind=function()
+ for _,c in town.Cabinets:GetChildren() do
+  local id=lockedSite[c.Name]
+  c:SetAttribute("Behind",if id and not unlocked[id] then id else nil)
+ end
 end
 -- The Night Caller pushes through unlocked doors only.
 local function passDoor(pos)
@@ -283,7 +343,9 @@ local function resetGrid(count,hunter)
  night:SetAttribute("Arrival",0)
  night:SetAttribute("Power",0)
  night:SetAttribute("Tripped",0)
- night:SetAttribute("Need",if hunter then math.clamp(1+math.ceil(count/3),2,5) else math.clamp(2+math.floor(count/3),2,6))
+ local R=Config.Repairs or {}
+ night:SetAttribute("Need",if hunter then math.clamp(1+math.ceil(count/3),2,5)
+  else math.clamp((R.Base or 1)+math.ceil(count/(R.Per or 3)),R.Min or 2,R.Max or 5))
  for i,name in circuits do
   night:SetAttribute(name,0)
   local pool={}
@@ -417,6 +479,7 @@ local function placeKeys()
  for part,spots in keySpots do
   part.CFrame=spots[math.random(#spots)]
   available(part,true)
+  part:SetAttribute("Where",placeName(part.Position)) -- for the guide: "in 8 Willow"
  end
 end
 for _,part in walkies:GetChildren() do
@@ -496,6 +559,14 @@ local function sense(p)
  return r
 end
 -- Status, capture and rescue --------------------------------------------------------------------------------
+-- Water depth at a root position (0 = dry; bridge decks count as dry).
+local function wading(pos)
+ if Land and Land.inWater and workspace:GetAttribute("TerrainReady")==true then
+  local ok,d=pcall(Land.inWater,pos)
+  return ok and type(d)=="number" and d or 0
+ end
+ return 0
+end
 local function status(p,mode)
  local e=crew[p]
  if not e then return end
@@ -505,11 +576,14 @@ local function status(p,mode)
   e.hiding=nil
   p:SetAttribute("Hiding",false)
  end
+ if mode~="Down" and e.rescue then e.rescue:Destroy() e.rescue=nil end
  e.status=mode
  p:SetAttribute("Status",mode)
  e.running=false
- if mode=="Out" or mode=="Escaped" then
+ -- Taken (being dragged into the fog) already counts as lost: light off, keys go back. Out/Escaped remove the body.
+ if mode=="Out" or mode=="Escaped" or mode=="Taken" then
   p:SetAttribute("LightOn",false)
+  p:SetAttribute("Revealed",false)
   -- Keys of a lost player go back where they were found, so locked rooms stay reachable.
   for id in e.keys do
    if not unlocked[id] then
@@ -518,7 +592,7 @@ local function status(p,mode)
   end
   table.clear(e.keys)
   keysOf(p)
-  if e.char then e.char:Destroy() end
+  if mode~="Taken" and e.char then e.char:Destroy() end
  end
 end
 listen(board.Use,function(player)
@@ -538,31 +612,149 @@ local function stand(p)
  if e.rescue then e.rescue:Destroy() e.rescue=nil end
  e.root.Anchored=false
  e.hum.Sit=false
- e.safe=now()+12
+ e.safe=now()+((Config.Rescue or {}).Immunity or 16)
  e.energy=100
+ p:SetAttribute("DownAt",nil)
+ p:SetAttribute("StoodAt",now())
  status(p,"Playing")
  send(p.DisplayName.." is back on their feet")
 end
-local function catch(p)
- if not playRoot(p) then return end
+-- Ground height under a point (town or terrain), or nil.
+local function floorY(pos,up)
+ local top=pos.Y+(up or 4)
+ local hit=workspace:Raycast(Vector3.new(pos.X,top,pos.Z),Vector3.new(0,-(top-pos.Y)-30,0),blockers)
+ return hit and hit.Position.Y or nil
+end
+-- Lit by a working lamp within 20 studs (server Enabled state).
+local function litNear(pos)
+ for _,lamp in lampList do
+  if lamp.Name~="Mast beacon" and (lamp.Position-pos).Magnitude<20 and wantLamp(lamp) then return true end
+ end
+ return false
+end
+-- The drag path for a final catch. from = where the Night Caller stood (or the victim's own spot). The body goes
+-- start -> start + D: toward and past him when the AI drags them (he walks backwards with them), away from him when the
+-- mist takes them (Hunter mode, bleed-out). Dry, walkable, behind no wall, preferably dark and off the street.
+local function dragPath(start,from,toward)
+ local T=Config.Taken or {}
+ local dist=T.Distance or 18
+ local base=(if toward then from-start else start-from)*Vector3.new(1,0,1)
+ if base.Magnitude<.5 then
+  -- No Night Caller to pull toward: away from the nearest lit lamp, else any way.
+  local best,bd
+  for _,lamp in lampList do
+   local d=(lamp.Position-start).Magnitude
+   if d<60 and wantLamp(lamp) and (not bd or d<bd) then best,bd=lamp,d end
+  end
+  base=best and (start-best.Position)*Vector3.new(1,0,1) or Vector3.new(1,0,0)
+  if base.Magnitude<.5 then base=Vector3.new(1,0,0) end
+ end
+ base=base.Unit
+ local up=Vector3.new(0,1.5,0)
+ local nav=town:FindFirstChild("Nav")
+ local navList=nav and nav:GetChildren() or {}
+ for _,scale in {1,.6,.3} do
+  local choice,score
+  for i,a in {0,25,-25,50,-50,80,-80,115,-115,150,-150,180} do
+   local dir=CFrame.Angles(0,math.rad(a),0):VectorToWorldSpace(base)
+   local goal=start+dir*dist*scale
+   local g=floorY(goal,8)
+   if not g or math.abs(g+3-start.Y)>7 then continue end
+   local stand=Vector3.new(goal.X,g+3,goal.Z)
+   local mid=start:Lerp(stand,.5)
+   if wading(stand)>.05 or wading(mid)>.05 then continue end
+   if not clear(start+up,stand+up) then continue end
+   local s=i+(litNear(stand) and 6 or 0)
+   -- Off the street (away from Nav points) reads as "into the fog".
+   local near=math.huge
+   for _,q in navList do if q:IsA("BasePart") then near=math.min(near,((q.Position-stand)*Vector3.new(1,0,1)).Magnitude) end end
+   if near>14 then s-=2 end
+   if not score or s<score then choice,score=stand-start,s end
+  end
+  if choice then return choice*Vector3.new(1,0,1) end
+ end
+ return Vector3.zero
+end
+-- The final catch: Status "Taken" while the body is dragged off for Config.Taken.Duration s, then gone ("Out").
+local taking=0
+local function take(p,e,from,toward)
+ local T=Config.Taken or {}
+ local duration,hold=T.Duration or 4.2,T.Hold or .9
+ local r,h=e.root,e.hum
+ local start=r.Position
+ local D=dragPath(start,from,toward)
+ status(p,"Taken")
+ r.Anchored=true
+ if h then h.WalkSpeed=0 h.AutoRotate=false end
+ local t0=now()
+ p:SetAttribute("TakenFrom",from)
+ p:SetAttribute("TakenTo",from+D)
+ p:SetAttribute("TakenStart",start)
+ p:SetAttribute("TakenAt",t0)
+ p:SetAttribute("DownAt",nil)
+ taking+=1
+ task.spawn(function()
+  local first=r.CFrame
+  local face=D.Magnitude>.5 and -D.Unit or (first.LookVector*Vector3.new(1,0,1)).Unit
+  if face~=face then face=Vector3.new(0,0,-1) end
+  local turned=CFrame.lookAt(start,start+face)
+  local y=start.Y
+  while crew[p]==e and e.status=="Taken" and r.Parent do
+   local el=now()-t0
+   if el>=duration then break end
+   if el<hold then
+    -- The grab: the body turns away from the pull (it is about to be dragged feet first).
+    r.CFrame=first:Lerp(turned,math.clamp(el/(hold*.7),0,1))
+   else
+    local f=math.clamp((el-hold)/math.max(.1,duration-hold),0,1)
+    local k=(1-math.cos(math.pi*f))/2
+    local pos=start+D*k
+    local g=floorY(pos,6)
+    if g then y+=((g+3)-y)*.35 end
+    r.CFrame=CFrame.lookAt(Vector3.new(pos.X,y,pos.Z),Vector3.new(pos.X,y,pos.Z)+face)
+   end
+   Run.Heartbeat:Wait()
+  end
+  taking-=1
+  if crew[p]==e and e.status=="Taken" then
+   status(p,"Out")
+   -- A long, far cry as the mist closes over them.
+   if ai and ai.cry then ai:cry("Taken",0,true) end
+  end
+ end)
+ return D
+end
+-- First catch (Down): collapse and crawl. Second catch: taken into the fog. Returns what happened, or nil.
+-- from = where the Night Caller stands (defaults to the AI token or the Night Caller player).
+local function catch(p,from)
+ if not playRoot(p) then return nil end
  local e=crew[p]
- if now()<e.safe or e.role=="Keeper" then return end
+ if now()<e.safe or e.role=="Keeper" then return nil end
  if e.hiding then unhide(p) end
  local position=e.root.Position
- signal:FireClient(p,"Caught")
+ local final=e.used
+ local kr=keeperPlayer and playRoot(keeperPlayer)
+ from=typeof(from)=="Vector3" and from or (kr and kr.Position) or ai.token.Position
+ signal:FireClient(p,"Caught",final)
  fireAll("Captured",p,position)
  Analytics.event(p,"Caught",night:GetAttribute("Power") or 0,{District=night:GetAttribute("Power") or 0,Second=e.used})
- if e.used then
-  status(p,"Out")
+ if final then
   Analytics.finish(p,"Out",{District=night:GetAttribute("Power") or 0})
-  send(p.DisplayName.." disappeared into the mist")
-  return
+  -- The AI drags them toward and past where he stood; in Hunter mode the mist pulls them away from the player.
+  local D=take(p,e,from,not keeperPlayer)
+  send(p.DisplayName.." was dragged into the mist")
+  return {final=true,start=position,from=from,to=from+D}
  end
  e.used=true
  status(p,"Down")
- e.hum.WalkSpeed=0
- e.hum.Sit=true
- e.root.Anchored=true
+ -- Down: collapsed on the ground and crawling (Bodies.client poses it); a teammate can help them up.
+ e.root.Anchored=false
+ e.hum.Sit=false
+ e.hum.AutoRotate=true
+ e.hum.JumpPower=0 e.hum.JumpHeight=0
+ e.hum.WalkSpeed=(Config.Crawl or {}).Speed or 2.5
+ p:SetAttribute("DownAt",now())
+ p:SetAttribute("StoodAt",nil)
  local help=Instance.new("ProximityPrompt")
  help.Name="Rescue"
  help.ObjectText=p.DisplayName
@@ -572,17 +764,19 @@ local function catch(p)
  help.RequiresLineOfSight=false
  help.Parent=e.root
  e.rescue=help
- e.untilTime=now()+(night:GetAttribute("Roster")==1 and 5 or 35)
+ local R=Config.Rescue or {}
+ e.untilTime=now()+(night:GetAttribute("Roster")==1 and (R.Solo or 5) or (R.Window or 50))
  p:SetAttribute("Deadline",e.untilTime)
  listen(help,function(other)
   local r=playRoot(other)
   local o=crew[other]
-  if crew[p]==e and r and not o.hiding and o.role~="Keeper" and (r.Position-e.root.Position).Magnitude<10 and clear(r.Position,e.root.Position) then
+  if crew[p]==e and e.status=="Down" and r and not o.hiding and o.role~="Keeper" and (r.Position-e.root.Position).Magnitude<10 and clear(r.Position,e.root.Position) then
    stand(p)
    Progress.add(other,"TotalRescues")
   end
  end)
- send(p.DisplayName.." needs help")
+ send(p.DisplayName.." is down  •  Help them up")
+ return {final=false,start=position,from=from}
 end
 ai=Keeper.new(town,night,sense,catch,passDoor,clear)
 ai.hideUse=hideUse
@@ -601,18 +795,31 @@ local function strike(p)
    if d<=dist and math.abs(v.Y)<4.5 and (d<1.5 or r.CFrame.LookVector:Dot(v.Unit)>.35) and clear(r.Position,s.Position) then best,dist=o,d end
   end
  end
- if best then catch(best) end
+ -- Every strike is a visible lunge (a miss reads clearly); a hit becomes a grab, and he is held until it ends.
+ local L=Config.Lunge or {}
+ local aim=best and playRoot(best)
+ ai:act("Lunge",aim and aim.Position or r.Position+r.CFrame.LookVector*5,L.Show or .45)
+ if hook then table.insert(hook.log,{"Strike",best}) end
+ if not best then return end
+ local info=catch(best,r.Position)
+ if not info then return end
+ local grab=L.Grab or .9
+ e.holdUntil=now()+.2+grab
+ local round=generation
+ task.delay(.2,function()
+  if round==generation then ai:act("Grab",info.start,grab) end
+ end)
 end
 local function blackout(p)
  local r=playRoot(p)
  if not r or crew[p].role~="Keeper" or now()<(p:GetAttribute("BlackoutAt") or 0) then return end
  p:SetAttribute("BlackoutAt",now()+(night:GetAttribute("BlackoutCooldown") or Config.BlackoutCooldown))
  fireAll("Blackout",r.Position)
- local round=generation
  local spots={}
  for o,f in crew do
   local s=playRoot(o)
   if f.role~="Keeper" and f.status=="Playing" then
+   f.blackoutUntil=now()+4
    o:SetAttribute("Revealed",true)
    if s then table.insert(spots,s.Position) end
   end
@@ -635,8 +842,7 @@ local function blackout(p)
   for _,lamp in hit do
    if dark[lamp]==untilTime then dark[lamp]=nil applyLamp(lamp) end
   end
-  if round~=generation then return end
-  for o in crew do o:SetAttribute("Revealed",false) end
+  -- Revealed falls back to false in the round loop once blackoutUntil passes.
  end)
 end
 -- Call: the Night Caller player throws a mimic voice up to Config.Call.Range studs away.
@@ -725,14 +931,6 @@ local function grounded(cf)
  if not hit then return cf end
  return cf+Vector3.new(0,hit.Position.Y+3-p.Y,0)
 end
--- Water depth at a root position (0 = dry; bridge decks count as dry).
-local function wading(pos)
- if Land and Land.inWater and workspace:GetAttribute("TerrainReady")==true then
-  local ok,d=pcall(Land.inWater,pos)
-  return ok and type(d)=="number" and d or 0
- end
- return 0
-end
 local function prepare(c,h)
  h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
  h:SetStateEnabled(Enum.HumanoidStateType.Jumping,false)
@@ -778,6 +976,7 @@ local function spawnPlayer(p,index,round)
   local yard=town:FindFirstChild("Keeper start")
   c:PivotTo(grounded(start and start.CFrame or yard and yard.CFrame+Vector3.new(0,3,0) or CFrame.new(-236,4,0)))
   cloak(e,true)
+  thirdPerson(p,true)
   c.DescendantAdded:Connect(function(o) if e.role=="Keeper" and e.char==c then task.defer(cloak,e,true) end end)
  else
   -- A 4-wide grid, rows 6 studs apart, laid out in the PlayerSpawn mark's frame.
@@ -896,6 +1095,8 @@ local function begin()
   if tripAt and not tripped and t>=tripAt then
    if not trip() then tripAt=t+5 end
   end
+  local kr=keeperPlayer and playRoot(keeperPlayer)
+  local reveal=Config.Reveal or {}
   for p,e in crew do
    local r=playRoot(p)
    if r then
@@ -913,7 +1114,7 @@ local function begin()
      e.energy=math.min(100,e.energy+dt*8)
      if e.energy>=28 then e.tired=false end
     end
-    e.hum.WalkSpeed=(if e.hiding then 0 elseif e.role=="Keeper" then (sprint and 19 or 14.5)*hunterSpeed else (sprint and 21 or 13))
+    e.hum.WalkSpeed=(if e.hiding or t<(e.holdUntil or 0) then 0 elseif e.role=="Keeper" then (sprint and 19 or 14.5)*hunterSpeed else (sprint and 21 or 13))
      *(wet and (e.role=="Keeper" and (wade.Keeper or .7) or (wade.Player or .55)) or 1)
     p:SetAttribute("Energy",math.floor(e.energy))
     -- Noise: sprinting is loud, everything decays back to silence.
@@ -933,17 +1134,40 @@ local function begin()
      p:SetAttribute("Battery",math.floor(e.battery*10)/10)
      if e.battery<=0 then p:SetAttribute("LightOn",false) end
     end
+    -- Hunter mode: sprinting, wading or loud survivors near the Night Caller player show through walls for him.
+    if kr and e.role~="Keeper" and not e.hiding and ((sprint and moving) or (wet and moving) or level>=(reveal.Level or .6))
+     and (r.Position-kr.Position).Magnitude<=(reveal.Range or 70) then
+     e.revealUntil=t+(reveal.Noise or 2.5)
+    end
    elseif e.status=="Down" then
+    -- Crawling: slow, slower still in water; no sprinting.
+    if e.hum and e.root and e.root.Parent then
+     local wet=wading(e.root.Position)>((Config.Wade or {}).Depth or .6)
+     e.hum.WalkSpeed=((Config.Crawl or {}).Speed or 2.5)*(wet and ((Config.Wade or {}).Player or .55) or 1)
+     if p:GetAttribute("Wading")~=wet then p:SetAttribute("Wading",wet) end
+    end
+    e.noise=math.max(0,e.noise-dt*.22)
+    if p:GetAttribute("Noise")~=math.floor(e.noise*100+.5)/100 then p:SetAttribute("Noise",math.floor(e.noise*100+.5)/100) end
     if t>=e.untilTime then
-     if n==1 then stand(p) free+=1 else status(p,"Out") end
+     -- Nobody came: alone you get back up; otherwise the mist takes you.
+     if n==1 then stand(p) free+=1
+     elseif e.root and e.root.Parent then
+      Analytics.finish(p,"Out",{District=night:GetAttribute("Power") or 0})
+      take(p,e,e.root.Position,false)
+      send(p.DisplayName.." was taken by the mist")
+     else status(p,"Out") end
     else down+=1 end
    elseif e.status=="Loading" then
     status(p,"Out")
    end
+   -- Revealed (Hunter mode): a Blackout (4 s) or noise near the Night Caller player.
+   local shown=e.role~="Keeper" and e.status=="Playing" and (t<(e.revealUntil or 0) or t<(e.blackoutUntil or 0))
+   if p:GetAttribute("Revealed")~=shown then p:SetAttribute("Revealed",shown) end
   end
   night:SetAttribute("Alive",free)
   night:SetAttribute("Escaped",escapeCount)
-  if t>=night:GetAttribute("Ends") or (free==0 and (n>1 or down==0)) then break end
+  -- A body being dragged off is seen through to the end before the round closes.
+  if (t>=night:GetAttribute("Ends") or (free==0 and (n>1 or down==0))) and taking<=0 then break end
   local arrival=night:GetAttribute("Arrival")
   if arrival>0 and t>=arrival and not board.Use.Enabled then
    board.Use.Enabled=true
@@ -958,6 +1182,7 @@ local function begin()
     passDoor(r.Position)
    else
     -- The Night Caller player left or fell: the night carries on with the usual stalker.
+    if keeperPlayer.Parent then thirdPerson(keeperPlayer,false) end
     keeperPlayer=nil
     ai:start(crew)
     send("Something else is still out there in the fog…")
@@ -982,6 +1207,7 @@ local function begin()
   p:SetAttribute("LightOn",false)
   p:SetAttribute("Revealed",false)
   p:SetAttribute("Wading",false)
+  if p.Parent then thirdPerson(p,false) end
  end
  table.clear(crew)
  keeperPlayer=nil
@@ -1002,6 +1228,8 @@ if hook then
  hook.hideUse,hook.trip,hook.climax,hook.call,hook.resetPickups,hook.Analytics=hideUse,trip,climax,call,resetPickups,Analytics
  hook.tripAt=function(v) if v then tripAt=v end return tripAt end
  hook.keeper=function() return keeperPlayer end
+ hook.take,hook.dragPath,hook.keyWhere,hook.placeName,hook.strike,hook.blackout=take,dragPath,keyWhere,placeName,strike,blackout
+ hook.taking=function() return taking end
  hook.trigger=function(prompt,p) return handlers[prompt](p) end
  hook.remote=function(p,...) return onSignal(p,...) end
  hook.ready=true

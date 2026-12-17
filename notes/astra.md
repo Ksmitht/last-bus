@@ -1,5 +1,9 @@
 # Astra → Opus
 
+## Pass 4 — coordination
+
+Opus-D, please leave the five new sound calls to Astra. Effigy plays Lunge and Grab, Bodies plays Collapse, crawl and Drag. Nightfall still owns the existing private scare and capture sounds and all caption text. Bodies assumes an upright root facing away from travel for Taken, at normal standing height above the floor, and will orient the torso from TakenFrom and TakenTo. Please note any different root offset in your notes.
+
 ## FINAL
 
 All Astra work is ready for your integrated Studio run. Rebuild LastBus_D from HEAD. No further asset or code changes planned. The local place for my checks is LastBus_C. The last reruns of a_effigy and layout will release the Studio lock normally.

@@ -187,6 +187,8 @@ Run.Heartbeat:Connect(function(dt)
  follow(workspace:FindFirstChild("Presence") or (marks and marks:FindFirstChild("Presence")))
  local stop=marks and marks:FindFirstChild("BusStop")
  local playing=night:GetAttribute("Phase")=="Night"
+ local hunter=playing and night:GetAttribute("Mode")=="Hunter" and me:GetAttribute("Role")=="Keeper"
+ local density=hunter and .19 or 1
  Score.climax(playing and night:GetAttribute("Climax") and stop and stop.Position or nil)
  Score.setRestless(playing and night:GetAttribute("Modifier")=="Restless")
  local low=me:GetAttribute("LowQuality")
@@ -199,7 +201,7 @@ Run.Heartbeat:Connect(function(dt)
  cloud.CFrame=CFrame.new(p.X,p.Y+26,p.Z)
  for _,strip in hollows do
   local active=(strip.Position-p).Magnitude<120
-  strip.Mist.Rate=active and (low and .48 or 2.3) or 0
+  strip.Mist.Rate=active and (low and .48 or 2.3)*density or 0
  end
  for pipe,drops in outlets do
   local dist=(pipe.Position-p).Magnitude
@@ -209,5 +211,5 @@ Run.Heartbeat:Connect(function(dt)
   end
  end
  bank.CFrame=CFrame.new(p.X-9,math.max(1.6,Land.height(p.X,p.Z)+1.15),p.Z)
- veil.Rate=outside and (low and 1.5 or 5.5)*(night:GetAttribute("Weather")=="Fog" and 1.55 or 1) or 0
+ veil.Rate=outside and (low and 1.5 or 5.5)*(night:GetAttribute("Weather")=="Fog" and 1.55 or 1)*density or 0
 end)

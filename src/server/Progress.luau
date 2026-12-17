@@ -14,7 +14,8 @@ local function torchHex(id)
  return Config.TorchColors[1].hex
 end
 -- Player settings: saved per player, published as player attributes the clients read.
-local settings={Brightness={kind="number",default=.5},ReduceFlicker={kind="boolean",default=false},Captions={kind="boolean",default=false}}
+local settings={Brightness={kind="number",default=.5},ReduceFlicker={kind="boolean",default=false},Captions={kind="boolean",default=false},
+ MinimalGuide={kind="boolean",default=false}}
 Progress.settings=settings
 local function publish(p,d)
  p:SetAttribute("TotalEscapes",d.TotalEscapes)

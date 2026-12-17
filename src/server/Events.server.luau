@@ -185,6 +185,7 @@ task.spawn(function()
  local last=0
  token:GetAttributeChangedSignal("Mode"):Connect(function()
   if token:GetAttribute("Mode")~="Watch" or night:GetAttribute("Phase")~="Night" or night:GetAttribute("Mode")=="Hunter" then return end
+  if (token:GetAttribute("Act") or "")~="" then return end -- a grab or drag, not a watch
   if now()-last<20 or rng:NextNumber()>.35 then return end
   last=now()
   local pos=token.Position+Vector3.new(0,9,0)
