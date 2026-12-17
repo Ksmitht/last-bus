@@ -1,0 +1,422 @@
+-- Lobby panel (Phase Lobby): ready toggle, mode + difficulty votes, torch color, shop (flashlight skins, emotes pass),
+-- town map preview and the emote wheel. Mouse, touch and gamepad.
+local Players=game:GetService("Players")
+local Input=game:GetService("UserInputService")
+local GuiService=game:GetService("GuiService")
+local Storage=game:GetService("ReplicatedStorage")
+local Run=game:GetService("RunService")
+local me=Players.LocalPlayer
+local night=Storage:WaitForChild("Night")
+local signal=night:WaitForChild("Signal")
+local Config=require(Storage:WaitForChild("Config"))
+local U=UDim2.new
+local color=Color3.fromHex
+local ink,paper,teal,gold,muted,slate="101e26","fff2d9","7de6c6","ffc273","a1b8bb","26363d"
+local bold,mono,plain=Enum.Font.GothamBold,Enum.Font.Code,Enum.Font.GothamMedium
+local function new(kind,parent,props)
+ local o=Instance.new(kind)
+ for k,v in props do o[k]=v end
+ o.Parent=parent
+ return o
+end
+local function label(parent,str,x,y,w,h,size,tint,font,align)
+ return new("TextLabel",parent,{Text=str,Font=font or bold,TextSize=size,TextColor3=color(tint or paper),
+  TextXAlignment=align or Enum.TextXAlignment.Left,BackgroundTransparency=1,Size=U(0,w,0,h),Position=U(0,x,0,y)})
+end
+local function corner(o,r) new("UICorner",o,{CornerRadius=UDim.new(0,r or 8)}) return o end
+local function button(parent,text,x,y,w,h)
+ return corner(new("TextButton",parent,{Text=text,Font=bold,TextSize=15,TextColor3=color(paper),BackgroundColor3=color(slate),
+  BorderSizePixel=0,Size=U(0,w,0,h),Position=U(0,x,0,y),AutoButtonColor=true,Selectable=true}))
+end
+local gui=new("ScreenGui",me:WaitForChild("PlayerGui"),{Name="LastBusLobby",ResetOnSpawn=false,DisplayOrder=9,Enabled=false})
+local screen=new("Frame",gui,{Name="Root",BackgroundTransparency=1,Size=U(1,0,1,0)})
+local W,H=640,446
+local card=corner(new("Frame",screen,{Name="Lobby",BackgroundColor3=color(ink),BackgroundTransparency=.05,BorderSizePixel=0,Size=U(0,W,0,H)}),10)
+card:SetAttribute("Panel",true)
+local scale=new("UIScale",card,{Scale=1})
+new("Frame",card,{BackgroundColor3=color(gold),BorderSizePixel=0,Size=U(0,43,0,4),Position=U(0,24,0,20)})
+label(card,"ROUTE 07 DEPOT   /   WAITING ROOM",24,30,420,22,14,teal,mono)
+local countdown=label(card,"",24,52,300,34,26,paper,bold)
+local readyCount=label(card,"",330,58,286,24,15,gold,mono,Enum.TextXAlignment.Right)
+-- Left column: ready + vote.
+local readyButton=button(card,"Ready",24,96,290,52)
+readyButton.TextSize=20
+label(card,"NEXT NIGHT",24,160,200,18,12,muted,mono)
+local classic=button(card,"Classic",24,180,142,40)
+local hunter=button(card,"Hunter",172,180,142,40)
+local normal=button(card,"Normal",24,226,142,36)
+local nightmare=button(card,"Nightmare",172,226,142,36)
+normal.Name="Normal" nightmare.Name="Nightmare"
+local modeNote=label(card,"",24,266,290,34,12,muted,plain)
+modeNote.TextWrapped=true modeNote.TextYAlignment=Enum.TextYAlignment.Top
+-- Right column: town preview.
+local preview=corner(new("Frame",card,{BackgroundColor3=color("0b161c"),BorderSizePixel=0,Size=U(0,286,0,166),Position=U(0,330,0,92)}),8)
+local field=new("Frame",preview,{BackgroundTransparency=1,Size=U(0,0,0,0),Position=U(0,143,0,80)})
+-- The town outline comes from the street points in town.Nav (linked when ≤ 26 studs apart).
+local town=workspace:WaitForChild("Briar Glen")
+local navPoints={}
+-- Streaming: Nav, Relays and Marks are Persistent but arrive after this script starts.
+local navFolder=town:FindFirstChild("Nav") or town:WaitForChild("Nav",15)
+for _,p in navFolder and navFolder:GetChildren() or {} do
+ if p:IsA("BasePart") then table.insert(navPoints,p.Position) end
+end
+local lo,hi=Vector3.new(-258,0,-247),Vector3.new(258,0,247)
+if #navPoints>0 then
+ lo,hi=Vector3.new(math.huge,0,math.huge),Vector3.new(-math.huge,0,-math.huge)
+ for _,q in navPoints do lo=Vector3.new(math.min(lo.X,q.X),0,math.min(lo.Z,q.Z)) hi=Vector3.new(math.max(hi.X,q.X),0,math.max(hi.Z,q.Z)) end
+end
+-- Valley floor and river from Astra's Land survey (optional), drawn under the streets.
+local Land=nil
+do
+ local m=Storage:FindFirstChild("Land") or Storage:WaitForChild("Land",5)
+ local ok,v=pcall(function() return m and require(m) end)
+ if ok and type(v)=="table" then Land=v end
+end
+if Land and type(Land.outline)=="table" and #navPoints>0 then
+ for _,q in Land.outline do lo=Vector3.new(math.min(lo.X,q.X),0,math.min(lo.Z,q.Z)) hi=Vector3.new(math.max(hi.X,q.X),0,math.max(hi.Z,q.Z)) end
+end
+local mid=(lo+hi)/2
+local fit=math.min(262/math.max(1,hi.X-lo.X),132/math.max(1,hi.Z-lo.Z))
+local function mapPos(x,z) return U(0,(x-mid.X)*fit,0,(z-mid.Z)*fit-6) end
+local function road(a,b)
+ local d=(b-a)*Vector3.new(1,0,1)
+ local f=new("Frame",field,{BackgroundColor3=color("36474e"),BorderSizePixel=0,Size=U(0,d.Magnitude*fit+5,0,5),AnchorPoint=Vector2.new(.5,.5)})
+ local m=(a+b)/2
+ f.Position=mapPos(m.X,m.Z)
+ f.Rotation=math.deg(math.atan2(d.Z,d.X))
+end
+if Land then
+ local outline=Land.outline
+ if type(outline)=="table" and #outline>=3 then
+  local step=14
+  for z=lo.Z+step/2,hi.Z,step do
+   local xs={}
+   for i,a in outline do
+    local b=outline[i%#outline+1]
+    if (a.Z<=z and b.Z>z) or (b.Z<=z and a.Z>z) then table.insert(xs,a.X+(z-a.Z)/(b.Z-a.Z)*(b.X-a.X)) end
+   end
+   table.sort(xs)
+   for k=1,#xs-1,2 do
+    new("Frame",field,{Name="Valley",BackgroundColor3=color("15252b"),BorderSizePixel=0,Size=U(0,(xs[k+1]-xs[k])*fit,0,step*fit+1),
+     AnchorPoint=Vector2.new(0,.5),Position=mapPos(xs[k],z)})
+   end
+  end
+ end
+ for _,water in {Land.river,Land.creek} do
+  if type(water)~="table" or type(water.points)~="table" then continue end
+  local width=math.max(2,(tonumber(water.halfWidth) and water.halfWidth*2 or tonumber(water.width) or 12)*fit)
+  for i=1,#water.points-1 do
+   local a,b=water.points[i],water.points[i+1]
+   local m=(a+b)/2
+   if m.X>=lo.X and m.X<=hi.X and m.Z>=lo.Z and m.Z<=hi.Z then
+    local d=(b-a)*Vector3.new(1,0,1)
+    new("Frame",field,{Name="River",BackgroundColor3=color("24576b"),BorderSizePixel=0,Size=U(0,d.Magnitude*fit+width,0,width),
+     AnchorPoint=Vector2.new(.5,.5),Position=mapPos(m.X,m.Z),Rotation=math.deg(math.atan2(d.Z,d.X))})
+   end
+  end
+ end
+end
+if #navPoints>0 then
+ for i,a in navPoints do
+  for j=i+1,#navPoints do
+   if ((navPoints[j]-a)*Vector3.new(1,0,1)).Magnitude<=26 then road(a,navPoints[j]) end
+  end
+ end
+else
+ for _,x in {-212,0,212} do road(Vector3.new(x,0,-250),Vector3.new(x,0,250)) end
+ for _,z in {-214,-66,70,214} do road(Vector3.new(-265,0,z),Vector3.new(265,0,z)) end
+end
+local relays=town:FindFirstChild("Relays") or town:WaitForChild("Relays",10)
+for i,n in {"Market","Juniper","Willow"} do
+ local relay=relays and relays:FindFirstChild(n)
+ local l=label(field,string.upper(n),0,0,120,14,11,muted,mono,Enum.TextXAlignment.Center)
+ l.AnchorPoint=Vector2.new(.5,.5)
+ l.Position=relay and mapPos(relay.Position.X,relay.Position.Z)-U(0,0,0,12) or mapPos(-60,({-145,3,141})[i])
+end
+local marks=town:FindFirstChild("Marks") or town:WaitForChild("Marks",10)
+local busMark=marks and marks:FindFirstChild("BusStop")
+local stop=label(field,"● YOU / BUS 07",0,0,120,14,11,teal,mono,Enum.TextXAlignment.Center)
+stop.AnchorPoint=Vector2.new(.5,.5)
+stop.Position=busMark and mapPos(busMark.Position.X,busMark.Position.Z)+U(0,0,0,4) or mapPos(-20,190)
+label(preview,"Fuse boxes hide indoors. Relays stand outside.",8,146,270,16,11,gold,plain)
+-- Bottom row: torch colors.
+label(card,"FLASHLIGHT",24,306,200,18,12,muted,mono)
+local swatches={}
+for i,t in Config.TorchColors or {} do
+ local b=button(card,"",24+(i-1)*120,326,112,52)
+ b.TextWrapped=true b.TextSize=12
+ local chip=corner(new("Frame",b,{BackgroundColor3=color(t.hex),BorderSizePixel=0,Size=U(0,12,0,12),Position=U(0,8,0,8)}),6)
+ chip.Name="Chip"
+ swatches[i]={button=b,data=t}
+ b.Activated:Connect(function()
+  if (me:GetAttribute("TotalEscapes") or 0)>=t.escapes then signal:FireServer("Torch",t.id) end
+ end)
+end
+local hideButton=button(card,"Look around",24,394,142,40)
+hideButton.TextSize=13
+local shopButton=button(card,"Shop",172,394,142,40)
+shopButton.Name="Shop" shopButton.TextSize=13
+local note=label(card,"",330,394,286,40,12,muted,plain)
+note.TextWrapped=true
+-- Shop: flashlight skins (Skins module) and the emotes pass. Pass id 0 = not set up yet ("coming soon").
+local shop=corner(new("Frame",card,{Name="ShopPanel",BackgroundColor3=color(ink),BorderSizePixel=0,Size=U(1,0,1,0),Visible=false,ZIndex=5}),10)
+label(shop,"SHOP",24,18,200,30,24,paper).ZIndex=6
+local shopClose=button(shop,"Back",W-24-120,16,120,36)
+shopClose.ZIndex=6
+local function passRow(y,pass,title)
+ label(shop,title,24,y,300,22,15,paper,plain).ZIndex=6
+ local info=label(shop,"",24,y+22,300,18,12,muted,plain)
+ info.ZIndex=6
+ local buy=button(shop,"",W-24-200,y+2,200,36)
+ buy.ZIndex=6 buy.Name="Buy"..pass
+ buy.Activated:Connect(function() signal:FireServer("Buy",pass) end)
+ return buy,info
+end
+local skinBuy,skinInfo=passRow(64,"FlashlightSkins","Flashlight skins")
+local emoteBuy,emoteInfo=passRow(114,"Emotes","Lobby emotes")
+label(shop,"SKINS",24,166,200,18,12,muted,mono).ZIndex=6
+local skinGrid=new("ScrollingFrame",shop,{BackgroundTransparency=1,BorderSizePixel=0,Size=U(0,W-48,0,H-200),Position=U(0,24,0,188),
+ CanvasSize=U(0,0,0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=4,ZIndex=6,Selectable=false})
+new("UIGridLayout",skinGrid,{CellSize=U(0,140,0,56),CellPadding=U(0,8,0,8),SortOrder=Enum.SortOrder.LayoutOrder})
+local skinButtons={}
+local Skins={}
+local function skinCard(id,name,beam,order)
+ local b=button(skinGrid,"",0,0,140,56)
+ b.ZIndex=7 b.LayoutOrder=order b.TextWrapped=true b.TextSize=13 b.Name="Skin_"..(id=="" and "None" or id)
+ if beam then
+  local chip=corner(new("Frame",b,{BackgroundColor3=beam,BorderSizePixel=0,Size=U(0,12,0,12),Position=U(0,8,0,8),ZIndex=8}),6)
+  chip.Name="Chip"
+ end
+ b.Activated:Connect(function() signal:FireServer("Skin",id) end)
+ skinButtons[id]={button=b,name=name}
+end
+skinCard("","No skin",nil,0)
+task.spawn(function()
+ local module=Storage:WaitForChild("Skins",20)
+ local ok,list=pcall(function() return module and require(module) end)
+ if not ok or type(list)~="table" then return end
+ Skins=list
+ for i,s in ipairs(list) do
+  if type(s)=="table" and type(s.Id)=="string" then skinCard(s.Id,tostring(s.Name or s.Id),typeof(s.Beam)=="Color3" and s.Beam or nil,i) end
+ end
+end)
+local function skinFree(id)
+ for _,s in ipairs(Skins) do if s.Id==id then return s.Free==true end end
+ return false
+end
+local shopOpen=false
+local function openShop(on)
+ shopOpen=on
+ shop.Visible=on
+ if Input.PreferredInput==Enum.PreferredInput.Gamepad then GuiService.SelectedObject=on and shopClose or shopButton end
+end
+shopButton.Activated:Connect(function() openShop(true) end)
+shopClose.Activated:Connect(function() openShop(false) end)
+local function paintShop()
+ for pass,b in {FlashlightSkins=skinBuy,Emotes=emoteBuy} do
+  local id=Config.Passes and Config.Passes[pass] or 0
+  local own=me:GetAttribute("Owns"..pass)==true
+  b.Text=own and "Owned  ✓" or id>0 and "Buy" or "Coming soon"
+  b.AutoButtonColor=not own and id>0
+  b.TextColor3=color((own or id==0) and muted or paper)
+ end
+ skinInfo.Text="Beams and bodies for your flashlight. Others see it in your hand."
+ emoteInfo.Text="Wave and Point are free. Unlock every dance in the waiting room."
+ local current=me:GetAttribute("Skin") or ""
+ local owns=me:GetAttribute("OwnsFlashlightSkins")==true
+ for id,entry in skinButtons do
+  local usable=id=="" or owns or skinFree(id)
+  entry.button.Text=(id~="" and "    " or "")..entry.name..(id==current and "  ✓" or usable and "" or "  🔒")
+  entry.button.BackgroundColor3=color(id==current and "2f6b5c" or slate)
+  entry.button.TextColor3=color(usable and paper or "5c6b70")
+ end
+end
+-- Emote wheel: free emotes for everyone, the rest with the Emotes pass. Plays on your own character in the lobby.
+local wheel=new("Frame",screen,{Name="EmoteWheel",BackgroundTransparency=1,Size=U(0,0,0,0),Visible=false})
+local wheelScale=new("UIScale",wheel,{Scale=1})
+local emoteToggle=corner(new("TextButton",screen,{Name="EmoteButton",Text="Emotes",Font=bold,TextSize=15,TextColor3=color(paper),BackgroundColor3=color(ink),
+ BackgroundTransparency=.1,BorderSizePixel=0,Size=U(0,120,0,44),Visible=false,Selectable=true}))
+emoteToggle:SetAttribute("Panel",true)
+local emoteScale=new("UIScale",emoteToggle,{Scale=1})
+local playing,track=nil,nil
+local function stopEmote()
+ if track then track:Stop(.2) track=nil end
+ playing=nil
+ gui:SetAttribute("Emote","")
+end
+local function playEmote(e)
+ local own=e.free or me:GetAttribute("OwnsEmotes")==true
+ if not own then signal:FireServer("Buy","Emotes") return end
+ local h=me.Character and me.Character:FindFirstChildOfClass("Humanoid")
+ local animator=h and h:FindFirstChildOfClass("Animator")
+ if not animator then return end
+ stopEmote()
+ local anim=Instance.new("Animation")
+ anim.AnimationId="rbxassetid://"..e.anim
+ local ok,t=pcall(function() return animator:LoadAnimation(anim) end)
+ if not ok or not t then return end
+ track=t
+ playing=e.id
+ t.Priority=Enum.AnimationPriority.Action
+ t:Play(.2)
+ gui:SetAttribute("Emote",e.id)
+ local moved
+ moved=h.Running:Connect(function(speed)
+  if speed>1.5 and track==t then stopEmote() end
+  if track~=t and moved then moved:Disconnect() end
+ end)
+end
+local emoteButtons={}
+for i,e in Config.Emotes or {} do
+ local a=(i-1)/#Config.Emotes*math.pi*2-math.pi/2
+ local b=corner(new("TextButton",wheel,{Name="Emote_"..e.id,Text=e.id,Font=bold,TextSize=14,TextColor3=color(paper),BackgroundColor3=color(ink),
+  BackgroundTransparency=.08,BorderSizePixel=0,Size=U(0,96,0,40),AnchorPoint=Vector2.new(.5,.5),Position=U(0,math.cos(a)*120,0,math.sin(a)*120),Selectable=true}),20)
+ b.Activated:Connect(function() playEmote(e) wheel.Visible=false end)
+ emoteButtons[e.id]={button=b,data=e}
+end
+local function openWheel(on)
+ wheel.Visible=on
+ if Input.PreferredInput==Enum.PreferredInput.Gamepad then
+  local first=Config.Emotes and Config.Emotes[1] and emoteButtons[Config.Emotes[1].id]
+  GuiService.SelectedObject=on and first and first.button or nil
+ end
+end
+emoteToggle.Activated:Connect(function() openWheel(not wheel.Visible) end)
+-- Collapsed bar while looking around.
+local bar=corner(new("TextButton",screen,{Name="LobbyBar",Text="",Font=bold,TextSize=15,TextColor3=color(paper),BackgroundColor3=color(ink),
+ BackgroundTransparency=.1,BorderSizePixel=0,Size=U(0,300,0,44),Visible=false,Selectable=true}))
+bar:SetAttribute("Panel",true)
+local barScale=new("UIScale",bar,{Scale=1})
+-- A visible modal button frees the mouse from first-person lock while the panel is open.
+local modal=new("TextButton",screen,{Name="Cursor",Text="",BackgroundTransparency=1,Size=U(0,0,0,0),Modal=true,Visible=false,Selectable=false})
+local ready,collapsed=false,false
+readyButton.Activated:Connect(function()
+ ready=not ready
+ signal:FireServer("Ready",ready)
+end)
+classic.Activated:Connect(function() signal:FireServer("Vote","Classic") end)
+normal.Activated:Connect(function() signal:FireServer("Difficulty","Normal") end)
+nightmare.Activated:Connect(function() signal:FireServer("Difficulty","Nightmare") end)
+hunter.Activated:Connect(function()
+ if #Players:GetPlayers()>=(Config.HunterMinPlayers or 3) then signal:FireServer("Vote","Hunter") end
+end)
+local function collapse(on)
+ collapsed=on
+ if on and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(card) then GuiService.SelectedObject=bar end
+ if not on and Input.PreferredInput==Enum.PreferredInput.Gamepad then GuiService.SelectedObject=readyButton end
+end
+hideButton.Activated:Connect(function() collapse(true) end)
+bar.Activated:Connect(function() collapse(false) end)
+Input.InputBegan:Connect(function(k,processed)
+ if not gui.Enabled then return end
+ if k.KeyCode==Enum.KeyCode.Tab or (k.KeyCode==Enum.KeyCode.ButtonSelect and not processed) then collapse(not collapsed) end
+ if processed then return end
+ if k.KeyCode==Enum.KeyCode.B or k.KeyCode==Enum.KeyCode.ButtonX then openWheel(not wheel.Visible) end
+end)
+local function paint(b,on,enabled)
+ b.BackgroundColor3=color(on and "2f6b5c" or slate)
+ b.TextColor3=color(enabled==false and "5c6b70" or paper)
+ b.AutoButtonColor=enabled~=false
+end
+local wasOpen=false
+local function refresh()
+ local open=night:GetAttribute("Phase")=="Lobby"
+ gui.Enabled=open
+ if open and not wasOpen then
+  collapse(false)
+  ready=me:GetAttribute("Ready")==true
+ end
+ wasOpen=open
+ if not open then
+  modal.Visible=false
+  wheel.Visible=false
+  emoteToggle.Visible=false
+  if shopOpen then openShop(false) end
+  if playing then stopEmote() end
+  if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then GuiService.SelectedObject=nil end
+  return
+ end
+ local test=gui:GetAttribute("TestViewport")
+ local area=typeof(test)=="Vector2" and test or screen.AbsoluteSize
+ screen.Size=typeof(test)=="Vector2" and U(0,test.X,0,test.Y) or U(1,0,1,0)
+ local main=me.PlayerGui:FindFirstChild("LastBus")
+ local zone=main and main:GetAttribute("ChatZone")
+ local cw,ch=0,0
+ if typeof(zone)=="Vector2" then cw,ch=zone.X,zone.Y end
+ -- On touch keep the right edge clear of the jump button.
+ local touch=(main and main:GetAttribute("ForceTouch")) or Input.PreferredInput==Enum.PreferredInput.Touch
+ local room=area.X-(touch and (math.min(area.X,area.Y+58)<=500 and 95 or 170) or 0)
+ local s=math.min((room-24)/W,(area.Y-24)/H,1.15)
+ local x,y=room/2-W*s/2,area.Y/2-H*s/2
+ if x<cw and y<ch then
+  local sa=math.min((room-cw-24)/W,(area.Y-24)/H,1.15)
+  local sb=math.min((room-24)/W,(area.Y-ch-24)/H,1.15)
+  if sa>=sb then s,x,y=sa,cw+(room-cw)/2-W*sa/2,area.Y/2-H*sa/2
+  else s,x,y=sb,room/2-W*sb/2,ch+(area.Y-ch)/2-H*sb/2 end
+ end
+ scale.Scale=s
+ card.Position=U(0,x,0,y)
+ local bs=math.clamp(math.min(area.X/790,area.Y/480),.62,1.14)
+ barScale.Scale=bs
+ bar.Position=U(0,area.X-16-48*bs-300*bs,0,12)
+ card.Visible=not collapsed
+ gui:SetAttribute("CardOpen",not collapsed)
+ bar.Visible=collapsed
+ modal.Visible=not collapsed or wheel.Visible
+ -- Emotes: a button beside the lobby bar while you look around, and the wheel around the screen centre.
+ local hasBody=me.Character and me.Character:FindFirstChildOfClass("Humanoid")~=nil
+ emoteToggle.Visible=collapsed and hasBody
+ emoteScale.Scale=bs
+ emoteToggle.Position=U(0,area.X-16-48*bs-300*bs-8*bs-120*bs,0,12)
+ emoteToggle.Text=(Input.PreferredInput==Enum.PreferredInput.Gamepad and "X  " or Input.PreferredInput==Enum.PreferredInput.Touch and "" or "B  ").."Emotes"
+ if not collapsed or not hasBody then wheel.Visible=false end
+ wheelScale.Scale=bs
+ wheel.Position=U(0,area.X/2,0,area.Y/2)
+ for id,entry in emoteButtons do
+  local own=entry.data.free or me:GetAttribute("OwnsEmotes")==true
+  entry.button.Text=id..(own and "" or "  🔒")
+  entry.button.BackgroundColor3=color(playing==id and "2f6b5c" or ink)
+ end
+ gui:SetAttribute("WheelOpen",wheel.Visible)
+ gui:SetAttribute("ShopOpen",shopOpen)
+ if shopOpen then paintShop() end
+ local ends=night:GetAttribute("Ends") or workspace:GetServerTimeNow()
+ local left=math.max(0,math.ceil(ends-workspace:GetServerTimeNow()))
+ countdown.Text=string.format("NIGHT BEGINS   %02d:%02d",math.floor(left/60),left%60)
+ local count=#Players:GetPlayers()
+ readyCount.Text=string.format("%d / %d READY",night:GetAttribute("ReadyCount") or 0,count)
+ ready=me:GetAttribute("Ready")==nil and ready or me:GetAttribute("Ready")==true
+ readyButton.Text=ready and "Ready  ✓" or "Ready up"
+ paint(readyButton,ready)
+ local vote=me:GetAttribute("Vote") or "Classic"
+ local hunterOk=count>=(Config.HunterMinPlayers or 3)
+ paint(classic,vote=="Classic")
+ paint(hunter,vote=="Hunter" and hunterOk,hunterOk)
+ local nextMode=night:GetAttribute("NextMode") or "Classic"
+ local level=me:GetAttribute("DiffVote") or ""
+ local nextLevel=night:GetAttribute("NextDifficulty") or "Normal"
+ paint(normal,level=="Normal" or (level=="" and nextLevel=="Normal"))
+ paint(nightmare,level=="Nightmare")
+ modeNote.Text="Leading: "..nextMode.." / "..nextLevel..(hunterOk and "   •   Hunter: one player is the Night Caller" or "   •   Hunter needs "..(Config.HunterMinPlayers or 3).."+ players")
+ local escapes=me:GetAttribute("TotalEscapes") or 0
+ local torch=me:GetAttribute("Torch") or (Config.TorchColors and Config.TorchColors[1].hex)
+ for _,sw in swatches do
+  local t=sw.data
+  local unlocked=escapes>=t.escapes
+  sw.button.Text=unlocked and "    "..t.id or "Escape "..t.escapes..(t.escapes==1 and " time" or " times")
+  paint(sw.button,torch==t.hex,unlocked)
+ end
+ note.Text=string.format("%d escapes  •  %d rescues",escapes,me:GetAttribute("TotalRescues") or 0)
+ local pad=Input.PreferredInput==Enum.PreferredInput.Gamepad
+ hideButton.Text=(pad and "Select  " or Input.PreferredInput==Enum.PreferredInput.Touch and "" or "Tab  ").."Look around"
+ bar.Text=(pad and "Select  " or Input.PreferredInput==Enum.PreferredInput.Touch and "" or "Tab  ").."Lobby   •   "..readyCount.Text
+ if pad and not GuiService.SelectedObject then GuiService.SelectedObject=collapsed and bar or readyButton end
+ gui:SetAttribute("Rendered",true)
+end
+local acc=0
+Run.Heartbeat:Connect(function(dt)
+ acc+=dt
+ if acc<.1 then return end
+ acc=0
+ refresh()
+end)

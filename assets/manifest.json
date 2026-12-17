@@ -1,0 +1,187 @@
+[
+  {
+    "file": "assets/tex/Dielectric.png",
+    "name": "Dielectric",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/AsphaltColor.png",
+    "name": "AsphaltColor",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/AsphaltNormal.png",
+    "name": "AsphaltNormal",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/AsphaltRoughness.png",
+    "name": "AsphaltRoughness",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/BrickColor.png",
+    "name": "BrickColor",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/BrickNormal.png",
+    "name": "BrickNormal",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/BrickRoughness.png",
+    "name": "BrickRoughness",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/ShingleColor.png",
+    "name": "ShingleColor",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/ShingleNormal.png",
+    "name": "ShingleNormal",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/ShingleRoughness.png",
+    "name": "ShingleRoughness",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/SidingColor.png",
+    "name": "SidingColor",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/SidingNormal.png",
+    "name": "SidingNormal",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/SidingRoughness.png",
+    "name": "SidingRoughness",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/BarkColor.png",
+    "name": "BarkColor",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/BarkNormal.png",
+    "name": "BarkNormal",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/BarkRoughness.png",
+    "name": "BarkRoughness",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/ConcreteColor.png",
+    "name": "ConcreteColor",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/ConcreteNormal.png",
+    "name": "ConcreteNormal",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/ConcreteRoughness.png",
+    "name": "ConcreteRoughness",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/MudColor.png",
+    "name": "MudColor",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/MudNormal.png",
+    "name": "MudNormal",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/MudRoughness.png",
+    "name": "MudRoughness",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/HideColor.png",
+    "name": "HideColor",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/HideNormal.png",
+    "name": "HideNormal",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/HideRoughness.png",
+    "name": "HideRoughness",
+    "type": "Image"
+  },
+  {
+    "file": "assets/models/Thorax.glb",
+    "name": "Thorax",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Calvarium.glb",
+    "name": "Calvarium",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Nasal.glb",
+    "name": "Nasal",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Flexor.glb",
+    "name": "Flexor",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Shank.glb",
+    "name": "Shank",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Claw.glb",
+    "name": "Claw",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Spruce1.glb",
+    "name": "Spruce1",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Spruce2.glb",
+    "name": "Spruce2",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Foursquare.glb",
+    "name": "Foursquare",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Mercantile.glb",
+    "name": "Mercantile",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/GlenCottage.glb",
+    "name": "GlenCottage",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/GlenGable.glb",
+    "name": "GlenGable",
+    "type": "Mesh"
+  }
+]

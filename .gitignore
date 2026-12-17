@@ -1,0 +1,8 @@
+# Downloaded toolchain (lives only in the main checkout; worktrees reference it by absolute path)
+tools/*
+!tools/.gitkeep
+# Generated places
+*.rbxl
+*.rbxl.lock
+# Uploader log (no secrets, but noisy)
+scripts/upload.log

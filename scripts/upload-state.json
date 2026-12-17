@@ -1,0 +1,530 @@
+{
+  "records": {
+    "Image:0c4fb6c35d52c1220b8020faa19768b4667e7aaaa6e0a5372a19ad727002005e": {
+      "assetId": "91457645806449",
+      "file": "assets/tex/ShingleColor.png",
+      "hash": "0c4fb6c35d52c1220b8020faa19768b4667e7aaaa6e0a5372a19ad727002005e",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "ShingleColor",
+      "names": [
+        "ShingleColor"
+      ],
+      "operationId": "a7c9ffa0-7ce2-46b2-be8a-719712cbbd65",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:27.249907400+00:00"
+    },
+    "Image:0edbf0cd37f51ec178fc2f3e8790575262e58759f0efd725ea56772e03996587": {
+      "assetId": "95202686886945",
+      "file": "assets/tex/AsphaltRoughness.png",
+      "hash": "0edbf0cd37f51ec178fc2f3e8790575262e58759f0efd725ea56772e03996587",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "AsphaltRoughness",
+      "names": [
+        "AsphaltRoughness"
+      ],
+      "operationId": "23e3e36c-9018-4336-a3bd-d67bd468d380",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:24.869442600+00:00"
+    },
+    "Image:14b5443eec305f99cd6a481e7fc66390194e737eb1f428faa9e4f1c17d445936": {
+      "assetId": "91233501606878",
+      "file": "assets/tex/BrickColor.png",
+      "hash": "14b5443eec305f99cd6a481e7fc66390194e737eb1f428faa9e4f1c17d445936",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "BrickColor",
+      "names": [
+        "BrickColor"
+      ],
+      "operationId": "aacb7c10-6d67-489a-a1b8-54a73a195353",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:23.810544100+00:00"
+    },
+    "Image:155d3bd0882cde70bebb985f77e268cad7236ff90789d734d43068602ce85149": {
+      "assetId": "123789807528622",
+      "file": "assets/tex/BarkNormal.png",
+      "hash": "155d3bd0882cde70bebb985f77e268cad7236ff90789d734d43068602ce85149",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "BarkNormal",
+      "names": [
+        "BarkNormal"
+      ],
+      "operationId": "1735da4f-452c-426d-9363-fc50eb7b1abf",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:26.541257100+00:00"
+    },
+    "Image:1a657fc3e5f74cc4cb2b8374bdaa93b66587667984f5a36de5c9796c3438cee6": {
+      "assetId": "78607573867225",
+      "file": "assets/tex/AsphaltNormal.png",
+      "hash": "1a657fc3e5f74cc4cb2b8374bdaa93b66587667984f5a36de5c9796c3438cee6",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "AsphaltNormal",
+      "names": [
+        "AsphaltNormal"
+      ],
+      "operationId": "33d41cb1-43d4-43fb-93be-0269efa7d6fe",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:23.436620900+00:00"
+    },
+    "Image:217799c9c5a8e9c179ab74aed2aed61255017a376cd2b54b48cd8beae975ed8e": {
+      "assetId": "114704492169375",
+      "file": "assets/tex/HideNormal.png",
+      "hash": "217799c9c5a8e9c179ab74aed2aed61255017a376cd2b54b48cd8beae975ed8e",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "HideNormal",
+      "names": [
+        "HideNormal"
+      ],
+      "operationId": "826d037d-5be7-43b7-97f9-8f57d3a2c1e7",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:26.077200600+00:00"
+    },
+    "Image:341da3c6ad3749503d2c60796eb3bb9c8787daf72af8af0f601a5f5ec2299a16": {
+      "assetId": "108210227829781",
+      "file": "assets/tex/BarkColor.png",
+      "hash": "341da3c6ad3749503d2c60796eb3bb9c8787daf72af8af0f601a5f5ec2299a16",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "BarkColor",
+      "names": [
+        "BarkColor"
+      ],
+      "operationId": "ec443813-115e-4abe-ae21-c29487b6879e",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:29.015618400+00:00"
+    },
+    "Image:34d16d019d167d20a932442d5a6044816232a0c6106cc0558190d44a3667d5aa": {
+      "assetId": "76444537336420",
+      "file": "assets/tex/HideRoughness.png",
+      "hash": "34d16d019d167d20a932442d5a6044816232a0c6106cc0558190d44a3667d5aa",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "HideRoughness",
+      "names": [
+        "HideRoughness"
+      ],
+      "operationId": "a76917f8-9971-4cc9-ae9d-3d08c4bfdb6a",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:25.551178+00:00"
+    },
+    "Image:42db244449184196bba41909eb5878126b9c87567712273a6daded87e9f317fd": {
+      "assetId": "125530764986730",
+      "file": "assets/tex/ConcreteColor.png",
+      "hash": "42db244449184196bba41909eb5878126b9c87567712273a6daded87e9f317fd",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "ConcreteColor",
+      "names": [
+        "ConcreteColor"
+      ],
+      "operationId": "4779141c-15d8-4532-8951-c58d9b0cfd91",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:29.755444900+00:00"
+    },
+    "Image:533e54ca96692e0374d0462a1a7e77779da782dbe1e4f6dbf65416c6940f66e3": {
+      "assetId": "137456400010979",
+      "file": "assets/tex/ShingleNormal.png",
+      "hash": "533e54ca96692e0374d0462a1a7e77779da782dbe1e4f6dbf65416c6940f66e3",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "ShingleNormal",
+      "names": [
+        "ShingleNormal"
+      ],
+      "operationId": "eb6a5006-9b75-4fe3-8be8-cf7842f2d4bb",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:24.520665300+00:00"
+    },
+    "Image:534631fdfa28acceb9154df6abca196e3c3de72b0b8f34e71f3ad0daad3d628f": {
+      "assetId": "76490165489524",
+      "file": "assets/tex/SidingColor.png",
+      "hash": "534631fdfa28acceb9154df6abca196e3c3de72b0b8f34e71f3ad0daad3d628f",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "SidingColor",
+      "names": [
+        "SidingColor"
+      ],
+      "operationId": "b3fe2d75-959e-43c5-b35d-7910a88876a8",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:30.096433300+00:00"
+    },
+    "Image:5d595be02d64017695b510704d4328bcfb5fcc9a6f8385d8d79f927f15d96420": {
+      "assetId": "99602021087473",
+      "file": "assets/tex/MudNormal.png",
+      "hash": "5d595be02d64017695b510704d4328bcfb5fcc9a6f8385d8d79f927f15d96420",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "MudNormal",
+      "names": [
+        "MudNormal"
+      ],
+      "operationId": "076ef2d3-38d3-4232-88c1-62a403027552",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:29.394517500+00:00"
+    },
+    "Image:6e8bec042a5a40dc6fb326e727c4d4bf93fcc04c231bafb55e5ea9d2b71ca3b2": {
+      "assetId": "134838451893194",
+      "file": "assets/tex/BrickRoughness.png",
+      "hash": "6e8bec042a5a40dc6fb326e727c4d4bf93fcc04c231bafb55e5ea9d2b71ca3b2",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "BrickRoughness",
+      "names": [
+        "BrickRoughness",
+        "ShingleRoughness",
+        "SidingRoughness",
+        "BarkRoughness",
+        "ConcreteRoughness"
+      ],
+      "operationId": "961802f9-62b3-49bd-be66-2c8d47dd326f",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:24.146525300+00:00"
+    },
+    "Image:7d0b3350b47ffe7ce42820093746ced1c2218ceb89e59490ceabb2bc1cbf0f87": {
+      "assetId": "108920778793506",
+      "file": "assets/tex/AsphaltColor.png",
+      "hash": "7d0b3350b47ffe7ce42820093746ced1c2218ceb89e59490ceabb2bc1cbf0f87",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "AsphaltColor",
+      "names": [
+        "AsphaltColor"
+      ],
+      "operationId": "77c9d862-ef20-41c7-90c5-28f32ac89de7",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:30.456930200+00:00"
+    },
+    "Image:8628132051e28ccb10e69264baba0b993caaf6aff925de3e4b7a8c7279e0456f": {
+      "assetId": "70988765210937",
+      "file": "assets/tex/ConcreteNormal.png",
+      "hash": "8628132051e28ccb10e69264baba0b993caaf6aff925de3e4b7a8c7279e0456f",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "ConcreteNormal",
+      "names": [
+        "ConcreteNormal"
+      ],
+      "operationId": "479062ce-50bc-4afd-a66d-1e5dc4143800",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:28.325203300+00:00"
+    },
+    "Image:88cd98eed394996334791f9fc5d412cf3ebf10f1edf8c3ddd77948ba82fa8dcd": {
+      "assetId": "98146141878282",
+      "file": "assets/tex/SidingNormal.png",
+      "hash": "88cd98eed394996334791f9fc5d412cf3ebf10f1edf8c3ddd77948ba82fa8dcd",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "SidingNormal",
+      "names": [
+        "SidingNormal"
+      ],
+      "operationId": "ac3d3b05-4039-4c4f-9751-bfb0caa6fbbf",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:28.676514200+00:00"
+    },
+    "Image:a4ea9e1120b7a8de315357bcab167c8c4c802aa1a2795451e15030ceecf7451d": {
+      "assetId": "127179615634357",
+      "file": "assets/tex/MudRoughness.png",
+      "hash": "a4ea9e1120b7a8de315357bcab167c8c4c802aa1a2795451e15030ceecf7451d",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "MudRoughness",
+      "names": [
+        "MudRoughness"
+      ],
+      "operationId": "90d160d7-c4b1-4fae-8568-adedeed36760",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:25.199173900+00:00"
+    },
+    "Image:b6bdc5c9526b94adc742ad2a5bfcafc903bd54a581b096e21fcc2b79803f5b57": {
+      "assetId": "109009393509790",
+      "file": "assets/tex/BrickNormal.png",
+      "hash": "b6bdc5c9526b94adc742ad2a5bfcafc903bd54a581b096e21fcc2b79803f5b57",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "BrickNormal",
+      "names": [
+        "BrickNormal"
+      ],
+      "operationId": "f1aa565d-58f8-4dc1-b4ff-642f6af8a4fb",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:27.990364400+00:00"
+    },
+    "Image:dd6775ba0a188bac434493844feaa4f5f0aacf1b39158109f464868504a40a73": {
+      "assetId": "127021101502013",
+      "file": "assets/tex/HideColor.png",
+      "hash": "dd6775ba0a188bac434493844feaa4f5f0aacf1b39158109f464868504a40a73",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "HideColor",
+      "names": [
+        "HideColor"
+      ],
+      "operationId": "cd9e7664-2488-4633-a16e-b4c09beaeaa3",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:26.901222200+00:00"
+    },
+    "Image:ed8b271740f96e0a51924f02d87d954cc287390bd9662cabf607c70e51b792c7": {
+      "assetId": "120677655394781",
+      "file": "assets/tex/ShingleColor.png",
+      "hash": "ed8b271740f96e0a51924f02d87d954cc287390bd9662cabf607c70e51b792c7",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "ShingleColor",
+      "names": [
+        "ShingleColor"
+      ],
+      "operationId": "6227e739-94bb-4d2a-8354-4cfc9252bdb3",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:51:46.363831500+00:00"
+    },
+    "Image:f9094f76e8663f5e22c89c93b822d2c5bad338b64aaba146a8beeeea83a295e3": {
+      "assetId": "96435144022546",
+      "file": "assets/tex/MudColor.png",
+      "hash": "f9094f76e8663f5e22c89c93b822d2c5bad338b64aaba146a8beeeea83a295e3",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "MudColor",
+      "names": [
+        "MudColor"
+      ],
+      "operationId": "533c74b8-5389-452e-9099-88f40875a1f9",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:40:27.636482700+00:00"
+    },
+    "Image:f953fefc62ac75b9c15631c5ffbe4e234fc4e36d3bc98b972a971fb8fb1b5875": {
+      "assetId": "121563108914122",
+      "file": "assets/tex/Dielectric.png",
+      "hash": "f953fefc62ac75b9c15631c5ffbe4e234fc4e36d3bc98b972a971fb8fb1b5875",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "Dielectric",
+      "names": [
+        "Dielectric"
+      ],
+      "operationId": "cb89d6cc-b8e4-45ae-8eb2-f76c178b1a66",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-17T02:38:30.975795200+00:00"
+    },
+    "Mesh:0aa5fa83e5bbf7fe6fc352e6ce84ea7c0633961d4db22a372a53cb37e9b543f9": {
+      "assetId": "112254777349042",
+      "file": "assets/models/Mercantile.glb",
+      "hash": "0aa5fa83e5bbf7fe6fc352e6ce84ea7c0633961d4db22a372a53cb37e9b543f9",
+      "innerId": "129579995018867",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Mercantile",
+      "names": [
+        "Mercantile"
+      ],
+      "operationId": "3a5a0fcf-ca9a-426b-bbe3-f4b56908dd0e",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-17T02:52:34.513854900+00:00"
+    },
+    "Mesh:0f5b6c40811bd4f70c2229af38e98b14aaa800141d85b49041ca5bcdf283cc81": {
+      "assetId": "89576932808807",
+      "file": "assets/models/Spruce2.glb",
+      "hash": "0f5b6c40811bd4f70c2229af38e98b14aaa800141d85b49041ca5bcdf283cc81",
+      "innerId": "125218927895168",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Spruce2",
+      "names": [
+        "Spruce2"
+      ],
+      "operationId": "86c813e1-c5ae-495d-a183-cffe9e07b8ea",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-17T02:52:25.268261500+00:00"
+    },
+    "Mesh:32d92ef3fad7e30124670ff734bbacb8506137ae62eb284a1db9767776725cb5": {
+      "assetId": "122258048415784",
+      "file": "assets/models/Foursquare.glb",
+      "hash": "32d92ef3fad7e30124670ff734bbacb8506137ae62eb284a1db9767776725cb5",
+      "innerId": "133066275722270",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Foursquare",
+      "names": [
+        "Foursquare"
+      ],
+      "operationId": "e3a92bbe-be15-470a-bd02-0adce15cca14",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-17T02:52:29.923027600+00:00"
+    },
+    "Mesh:32e3c591c926285335d4ba73ae890e0f187c07b90ac09d304946739d9bdc6110": {
+      "assetId": "105942895202650",
+      "file": "assets/models/GlenCottage.glb",
+      "hash": "32e3c591c926285335d4ba73ae890e0f187c07b90ac09d304946739d9bdc6110",
+      "innerId": "110703987463461",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "GlenCottage",
+      "names": [
+        "GlenCottage"
+      ],
+      "operationId": "cdf8bde0-bd10-47e2-9e30-1d3da0bdfbb8",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-17T02:52:39.127170+00:00"
+    },
+    "Mesh:388380b9d0081569ee9305c98beaa6941a36faf5d99c89bc28b8cd096aba4279": {
+      "assetId": "77818940417384",
+      "file": "assets/models/Shank.glb",
+      "hash": "388380b9d0081569ee9305c98beaa6941a36faf5d99c89bc28b8cd096aba4279",
+      "innerId": "85999982001570",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Shank",
+      "names": [
+        "Shank"
+      ],
+      "operationId": "b8340bfe-6498-474e-9443-2dc2e64dd545",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-17T02:52:10.918360+00:00"
+    },
+    "Mesh:4bdfa9fe14df0725afe5a72e4434ecd2b0f6a09c6da754250245e554bcbe96d1": {
+      "assetId": "126648399657184",
+      "file": "assets/models/Flexor.glb",
+      "hash": "4bdfa9fe14df0725afe5a72e4434ecd2b0f6a09c6da754250245e554bcbe96d1",
+      "innerId": "114233107849007",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Flexor",
+      "names": [
+        "Flexor"
+      ],
+      "operationId": "68eea937-d474-4647-b150-a3efc7a47e64",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-17T02:52:05.366707500+00:00"
+    },
+    "Mesh:585f28784920e6774431ffb82d071a7c4b7e9beac998076340d3a3796633274c": {
+      "assetId": "79418875301486",
+      "file": "assets/models/Claw.glb",
+      "hash": "585f28784920e6774431ffb82d071a7c4b7e9beac998076340d3a3796633274c",
+      "innerId": "81346351367552",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Claw",
+      "names": [
+        "Claw"
+      ],
+      "operationId": "ea0326cb-b57a-49b7-96c6-ab7921cc565f",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-17T02:52:15.737981900+00:00"
+    },
+    "Mesh:5cdc07fd820c3d581650a5a821c8cf42410d52ec2cbfe2a176cf9c3d3cfd4a75": {
+      "assetId": "75297311465800",
+      "file": "assets/models/Calvarium.glb",
+      "hash": "5cdc07fd820c3d581650a5a821c8cf42410d52ec2cbfe2a176cf9c3d3cfd4a75",
+      "innerId": "122411675377117",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Calvarium",
+      "names": [
+        "Calvarium"
+      ],
+      "operationId": "4412d5fc-f9e3-4a32-b62d-57630eac7dd8",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-17T02:51:55.953507300+00:00"
+    },
+    "Mesh:5ee682bd4ba18857684fa9326957b43ee4367ca9c042c0d3941083755a206bdf": {
+      "assetId": "133436011392973",
+      "file": "assets/models/Spruce1.glb",
+      "hash": "5ee682bd4ba18857684fa9326957b43ee4367ca9c042c0d3941083755a206bdf",
+      "innerId": "121927961271076",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Spruce1",
+      "names": [
+        "Spruce1"
+      ],
+      "operationId": "d294c577-8ad2-4fdc-9cba-3478804f6cfa",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-17T02:52:20.433452600+00:00"
+    },
+    "Mesh:766bb395a26454a6ffe595bebe02645dca202dbf9eeca1d84439510e20241299": {
+      "assetId": "75778869025050",
+      "file": "assets/models/Nasal.glb",
+      "hash": "766bb395a26454a6ffe595bebe02645dca202dbf9eeca1d84439510e20241299",
+      "innerId": "92431154049422",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Nasal",
+      "names": [
+        "Nasal"
+      ],
+      "operationId": "9d7af65a-4570-41b6-a4de-0838a10dce0b",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-17T02:52:00.678624+00:00"
+    },
+    "Mesh:8ae7d7281dc859790c2dfc5e92febceee917139ca189ff6a1f980acf7d196550": {
+      "assetId": "130595448508604",
+      "file": "assets/models/GlenGable.glb",
+      "hash": "8ae7d7281dc859790c2dfc5e92febceee917139ca189ff6a1f980acf7d196550",
+      "innerId": "96994431583964",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "GlenGable",
+      "names": [
+        "GlenGable"
+      ],
+      "operationId": "58c7666b-198c-4927-bd14-6babcd6b0dab",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-17T02:52:43.738509200+00:00"
+    },
+    "Mesh:ad4d7aaab8a3fa5e50caf483942dbd89cc0771f6fa85386d46234b48023109df": {
+      "assetId": "102794606848444",
+      "file": "assets/models/Thorax.glb",
+      "hash": "ad4d7aaab8a3fa5e50caf483942dbd89cc0771f6fa85386d46234b48023109df",
+      "innerId": "97462505130404",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Thorax",
+      "names": [
+        "Thorax"
+      ],
+      "operationId": "9b0159d0-a2d5-48c4-aadd-f99f3605fd43",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-17T02:51:51.224324100+00:00"
+    }
+  }
+}
