@@ -7,11 +7,39 @@ local night=Storage:WaitForChild("Night")
 local Land=require(Storage:WaitForChild("Land"))
 local tags=game:GetService("CollectionService")
 local Score=require(Storage:WaitForChild("Score"))
+local Config=require(Storage:WaitForChild("Config"))
+local lowCharge=Config.Battery.Max*.2
+local function charged()
+ return (me:GetAttribute("Battery") or Config.Battery.Max)>lowCharge
+end
+local above=charged()
+me:GetAttributeChangedSignal("Battery"):Connect(function()
+ local full=charged()
+ if above and not full and me:GetAttribute("Status")=="Playing" then Score.battery() end
+ above=full
+end)
+night:WaitForChild("Signal").OnClientEvent:Connect(function(kind)
+ if kind=="Search" then Score.search() end
+end)
+local function hearPlayer(p)
+ if p==me then return end
+ p:GetAttributeChangedSignal("Status"):Connect(function()
+  local status=p:GetAttribute("Status")
+  if status~="Taken" and status~="Down" then return end
+  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+  if root then Score.distress(root.Position,status=="Taken") end
+ end)
+end
+Players.PlayerAdded:Connect(hearPlayer)
+for _,p in Players:GetPlayers() do hearPlayer(p) end
 local playerGui=me:WaitForChild("PlayerGui")
-local token,watch
+local token,watch,lastCry
 local function follow(nextToken)
  if token==nextToken then return end
- if watch then watch:Disconnect() watch=nil end
+ if watch then
+  watch:Disconnect()
+  watch=nil
+ end
  token=nextToken
  if not token then return end
  local function changed()
@@ -29,13 +57,20 @@ local function toast(s,t)
  if e then e:Fire(s,t) end
 end
 local cloud=Instance.new("Part")
-cloud.Name="Rain cloud" cloud.Anchored=true cloud.CanCollide=false cloud.CanQuery=false cloud.CanTouch=false
-cloud.CastShadow=false cloud.Transparency=1 cloud.Size=Vector3.new(70,1,70)
+cloud.Name="Rain cloud"
+cloud.Anchored=true
+cloud.CanCollide=false
+cloud.CanQuery=false
+cloud.CanTouch=false
+cloud.CastShadow=false
+cloud.Transparency=1
+cloud.Size=Vector3.new(70,1,70)
 local rain=Instance.new("ParticleEmitter")
 rain.Name="Rain"
 rain.Texture="rbxasset://textures/particles/sparkles_main.dds"
 rain.Color=ColorSequence.new(Color3.fromRGB(170,190,215))
-rain.LightEmission=.15 rain.LightInfluence=.6
+rain.LightEmission=.15
+rain.LightInfluence=.6
 rain.Transparency=NumberSequence.new(.45)
 rain.Size=NumberSequence.new(.09)
 rain.Squash=NumberSequence.new(-2.6)
@@ -45,7 +80,8 @@ rain.Speed=NumberRange.new(70,85)
 rain.Lifetime=NumberRange.new(.55,.75)
 rain.Acceleration=Vector3.new(2,-20,0)
 rain.SpreadAngle=Vector2.new(3,3)
-rain.Rate=0 rain.Enabled=false
+rain.Rate=0
+rain.Enabled=false
 rain.Parent=cloud
 cloud.Parent=workspace
 -- Ground fog drifts through the street in low banks, independent of the camera.
@@ -68,7 +104,8 @@ veil.SpreadAngle=Vector2.new(4,10)
 veil.Lifetime=NumberRange.new(4,6)
 veil.Size=NumberSequence.new(19,36)
 veil.Squash=NumberSequence.new(1.8)
-veil.Rate=0 veil.Parent=bank
+veil.Rate=0
+veil.Parent=bank
 -- Fixed reed-bed mist and rainwater outlets stay in world space. A
 -- camera bank alone would move uphill with the viewer and miss the river.
 local hollows={}
@@ -76,7 +113,8 @@ for _,course in {Land.river,Land.creek} do
  for j,pos in course.points do
   if j%4~=0 or math.abs(pos.Z)>330 then continue end
   local strip=bank:Clone()
-  strip.Name="River mist" strip.Size=Vector3.new(12,.4,25)
+  strip.Name="River mist"
+  strip.Size=Vector3.new(12,.4,25)
   strip.CFrame=CFrame.new(pos+Vector3.new(0,1.45,0))
   strip.Mist.Size=NumberSequence.new(13,32)
   strip.Mist.Lifetime=NumberRange.new(6,10)
@@ -94,16 +132,23 @@ local outlets={}
 local function attach(p)
  if outlets[p] or not p:IsA("BasePart") then return end
  local drops=rain:Clone()
- drops.Name="Runoff" drops.Rate=0 drops.Enabled=true
- drops.Speed=NumberRange.new(1,2) drops.Acceleration=Vector3.new(0,-44,0)
- drops.Lifetime=NumberRange.new(.19,.27) drops.Size=NumberSequence.new(.085)
+ drops.Name="Runoff"
+ drops.Rate=0
+ drops.Enabled=true
+ drops.Speed=NumberRange.new(1,2)
+ drops.Acceleration=Vector3.new(0,-44,0)
+ drops.Lifetime=NumberRange.new(.19,.27)
+ drops.Size=NumberSequence.new(.085)
  drops.Squash=NumberSequence.new(-1.55)
  drops.Parent=p
  outlets[p]=drops
 end
 tags:GetInstanceAddedSignal("Outlet"):Connect(attach)
 tags:GetInstanceRemovedSignal("Outlet"):Connect(function(p)
- if outlets[p] then outlets[p]:Destroy() outlets[p]=nil end
+ if outlets[p] then
+  outlets[p]:Destroy()
+  outlets[p]=nil
+ end
 end)
 for _,p in tags:GetTagged("Outlet") do attach(p) end
 local nextDrip=0
@@ -122,9 +167,15 @@ local function scatter(pos)
  flock.Name="Flock"
  local function feather(size)
   local p=Instance.new("Part")
-  p.Size=size p.Shape=Enum.PartType.Ball
-  p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
-  p.Color=Color3.fromRGB(8,13,17) p.Material=Enum.Material.Fabric
+  p.Size=size
+  p.Shape=Enum.PartType.Ball
+  p.Anchored=true
+  p.CanCollide=false
+  p.CanTouch=false
+  p.CanQuery=false
+  p.CastShadow=false
+  p.Color=Color3.fromRGB(8,13,17)
+  p.Material=Enum.Material.Fabric
   p.Parent=flock
   return p
  end
@@ -140,8 +191,13 @@ local function scatter(pos)
  local t,elapsed=0,0
  local connection
  connection=Run.Heartbeat:Connect(function(dt)
-  t+=dt elapsed+=dt
-  if t>3.6 then connection:Disconnect() flock:Destroy() return end
+  t+=dt
+  elapsed+=dt
+  if t>3.6 then
+   connection:Disconnect()
+   flock:Destroy()
+   return
+  end
   if elapsed<1/30 then return end
   elapsed=0
   for i,b in birds do
@@ -153,7 +209,9 @@ local function scatter(pos)
    b.left.CFrame=frame*CFrame.Angles(0,0,-flap)*CFrame.new(-.7,0,0)
    b.right.CFrame=frame*CFrame.Angles(0,0,flap)*CFrame.new(.7,0,0)
    local fade=math.clamp((t-2.5)/1.1,0,1)
-   b.body.Transparency=fade b.left.Transparency=fade b.right.Transparency=fade
+   b.body.Transparency=fade
+   b.left.Transparency=fade
+   b.right.Transparency=fade
   end
   if not flock.Parent then flock.Parent=workspace end
  end)
@@ -187,6 +245,16 @@ Run.Heartbeat:Connect(function(dt)
  follow(workspace:FindFirstChild("Presence") or (marks and marks:FindFirstChild("Presence")))
  local stop=marks and marks:FindFirstChild("BusStop")
  local playing=night:GetAttribute("Phase")=="Night"
+ -- Keeper writes the time before the kind. Read both together after replication,
+ -- including repeated cries of the same kind. Ignore stale cues on late joins.
+ local stamp=token and token:GetAttribute("CryAt")
+ if playing and stamp and stamp~=lastCry and token:GetAttribute("Cry") then
+  lastCry=stamp
+  if workspace:GetServerTimeNow()-stamp<2 then Score.cry(token:GetAttribute("Cry"),token.Position,stamp) end
+ elseif not playing and lastCry then
+  Score.silenceCries()
+  lastCry=nil
+ end
  local hunter=playing and night:GetAttribute("Mode")=="Hunter" and me:GetAttribute("Role")=="Keeper"
  local density=hunter and .19 or 1
  Score.climax(playing and night:GetAttribute("Climax") and stop and stop.Position or nil)
@@ -207,7 +275,8 @@ Run.Heartbeat:Connect(function(dt)
   local dist=(pipe.Position-p).Magnitude
   drops.Rate=dist<48 and (wet and 19 or 1.3) or 0
   if dist<18 and outside and os.clock()>nextDrip then
-   Score.drip(pipe.Position) nextDrip=os.clock()+drizzle:NextNumber(1.8,4.6)
+   Score.drip(pipe.Position)
+   nextDrip=os.clock()+drizzle:NextNumber(1.8,4.6)
   end
  end
  bank.CFrame=CFrame.new(p.X-9,math.max(1.6,Land.height(p.X,p.Z)+1.15),p.Z)

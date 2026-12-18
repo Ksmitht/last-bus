@@ -72,7 +72,9 @@ local function detail(eye,low,t)
   local show=distance<range+(item.mesh and 25 or 0)
   if show and not item.mesh then
    local instance=asset:Clone()
-   instance.Name="Exterior" instance.CFrame=item.fit instance.Size=model:GetAttribute("Bounds")
+   instance.Name="Exterior"
+   instance.CFrame=item.fit
+   instance.Size=model:GetAttribute("Bounds")
    instance.Color=model:GetAttribute("Finish")
    instance.Material=item.pine and Enum.Material.LeafyGrass or Enum.Material.Metal
    instance.CastShadow=true
@@ -82,7 +84,8 @@ local function detail(eye,low,t)
     if p:IsA("BasePart") and p~=instance then p.LocalTransparencyModifier=1 end
    end
   elseif not show and item.mesh then
-   item.mesh:Destroy() item.mesh=nil
+   item.mesh:Destroy()
+   item.mesh=nil
    for _,p in model:GetChildren() do if p:IsA("BasePart") then p.LocalTransparencyModifier=0 end end
   end
  end
@@ -158,14 +161,16 @@ local function fadePower(p,item,soft,dt,d)
  if soft and d<105 and item.power~=target then
   if target==0 and not item.tail and not (p.Parent.Name=="Last Bus" and night:GetAttribute("Phase")=="Intro") then
    local tail=light:Clone()
-   tail.Name="Afterglow" tail.Enabled=true tail.Parent=p
+   tail.Name="Afterglow"
+   tail.Enabled=true
+   tail.Parent=p
    item.tail=tail
   end
   item.power+=math.clamp(target-item.power,-dt/1.05,dt/1.05)
  else
   item.power=target
  end
- if item.tail and (item.power<=0 or light.Enabled) then item.tail:Destroy() item.tail=nil end
+ if item.tail and (item.power<=0 or light.Enabled) then item.tail:Destroy(); item.tail=nil end
  return item.power
 end
 
@@ -195,7 +200,9 @@ local function specular(eye,low)
     local incidence=math.max(0,reflected:Dot(delta.Unit))^17
     local strength=math.min(1,item.power*item.output*.52)*incidence
     if strength>intensity then
-     intensity=strength tint=item.light.Color target=delta
+     intensity=strength
+     tint=item.light.Color
+     target=delta
     end
    end
    if intensity<.05 then continue end
@@ -205,8 +212,13 @@ local function specular(eye,low)
    if not line then
     line=Instance.new("Part")
     line.Name="Reflected light"
-    line.Anchored=true line.CanCollide=false line.CanQuery=false line.CanTouch=false line.CastShadow=false
-    line.Shape=Enum.PartType.Ball line.Material=Enum.Material.Neon
+    line.Anchored=true
+    line.CanCollide=false
+    line.CanQuery=false
+    line.CanTouch=false
+    line.CastShadow=false
+    line.Shape=Enum.PartType.Ball
+    line.Material=Enum.Material.Neon
     highlights[used]=line
    end
    local width=p.Size.X*.19
@@ -214,7 +226,8 @@ local function specular(eye,low)
    line.Size=Vector3.new(width,.024,length)
    local shift=math.clamp(p.CFrame.RightVector:Dot(reflected),-.75,.75)*p.Size.X*.21
    line.CFrame=p.CFrame*CFrame.new(shift,.034,0)
-   line.Color=tint line.Transparency=1-.71*intensity*math.clamp((49-range)/14,0,1)
+   line.Color=tint
+   line.Transparency=1-.71*intensity*math.clamp((49-range)/14,0,1)
    line.Parent=workspace
    if used>=9 then break end
   end
@@ -237,7 +250,8 @@ local function frame(dt)
  end
  accum+=dt
  if accum<(low and .1 or .066) then return end
- dt=accum accum=0
+ dt=accum
+ accum=0
  local phase=night:GetAttribute("Phase")
  local hunter=phase=="Night" and night:GetAttribute("Mode")=="Hunter" and me:GetAttribute("Role")=="Keeper"
  moonlight(hunter)
@@ -268,6 +282,9 @@ local function frame(dt)
  local pulse=alarm*(soft and (.25+.11*math.sin(t*1.35)) or (.46+.38*math.sin(t*3.8)))
  local adjustment=math.clamp((me:GetAttribute("Brightness") or .5)*2-1,-1,1)
  local weather=night:GetAttribute("Weather")
+ -- Counter part of Midnight film's desaturation so the survivor highlights
+ -- retain their amber colour against the blue ambient light.
+ grade.Saturation=hunter and .16 or 0
  if hunter then
   grade.Brightness=.045+adjustment*.03
   grade.Contrast=-.108

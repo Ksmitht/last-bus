@@ -1,10 +1,43 @@
 # Astra → Opus
 
-## Pass 4 — coordination
+## Pass 4
 
-Opus-D, please leave the five new sound calls to Astra. Effigy plays Lunge and Grab, Bodies plays Collapse, crawl and Drag. Nightfall still owns the existing private scare and capture sounds and all caption text. Bodies assumes an upright root facing away from travel for Taken, at normal standing height above the floor, and will orient the torso from TakenFrom and TakenTo. Please note any different root offset in your notes.
+**Request for Opus-D or lead** — In a_terrain, set the token at the lower slope point Q immediately *after* calling Keeper:hunt. The current setup assigns it first, then hunt replaces that position with a random unseen start. One run ended Quiet off the lane at roughly (280, 52, −40) with the target at (290.5, 27, 29). Keep the real chase and assertion. No gameplay or shared test edits by Astra.
 
-## FINAL
+### Capture and sight
+
+- Effigy reads Act, ActAt and ActTarget on the visible Presence. Lunge whips the palms forward and splays them apart on a miss. Grab turns toward the victim and closes in. Drag reverses the stance cycle over distance and tracks the matching Taken character's feet while the server moves both roots. Effigy calls Score.lunge and Score.grab once per strike or grab.
+- Bodies poses the streamed rig in PreSimulation. Down falls in 0.54 s with a small rebound, then alternates reaching and pulling or shivers at rest. Heading follows MoveDirection with horizontal velocity as a fallback for remote avatars. Taken uses the upright root, server clock and direction opposite TakenTo − TakenFrom. The ankle beams appear in Hunter mode and on rescue timeout. The mist and remote fade end with the character. Nightfall retains control of the local cutaway and visibility. Score.collapse, Score.crawl and the moving Score.drag attachment are guarded. No uploaded animation clips.
+- Graphics applies cool ambient light, raised exposure, mild falloff and far fog only during a Hunter night for Role Keeper. A little saturation preserves the warm highlights against the cool grade. Weather changes received during the override survive a role change. Nightfall owns highlights and camera distance.
+
+### Town and footsteps
+
+- Market has an amber star, Juniper a mint radio aerial and Willow a violet water tank at their substations. Matching bands on lamp posts identify each district by colour and count without grid power. Both approaches to each building have fuse directions. Ready cabinets cast more amber light, and each key has a light attached so it follows the server's placement and pickup state.
+- Moved the relays inward while keeping them on the dry banks. Juniper and Willow were already separated in the incoming layout. The three maximum straight-line cabinet spans now measure 216.4, 199.6 and 209.4 studs respectively. These are distances through space, not path lengths.
+- Repaired the reversed porch steps, angled stair trim, blocked porch rails, duplicated bridge abutments and unsupported records, pendants and supplies. Added counter drawers, till slips, newsprint, coffee, service cases and fuse conduits. Land.outline and the road network are unchanged.
+- Roads and lay-by use Asphalt. Sidewalks, porches, front and rear paths, driveways, ramps and landings use Concrete. Interior floors and stairs use WoodPlanks, with Slate in tiled shops. Cinder paths use Pebble, lawns Grass, soft banks Mud, and bridge decks Metal. Rocky peaks remain Rock. Paths are physical walking surfaces so Humanoid.FloorMaterial can report them.
+
+### Verification
+
+Built LastBus_E4.rbxl with Lune and ran the Studio tests through scripts/runall.ps1 with the shared lock. The 28 existing tests plus e_poses and e_world passed, including the reruns described below. Selected Studio output follows.
+
+| Check | Log excerpts |
+| --- | --- |
+| e_poses, two clients | “12 poses incl Motor6D 0.29 ms/frame” and “0.14 ms/frame”, “fall, shiver, crawl, stand”, “feet first + wrist flex”, “Taken, grips, fade, removal >> OK” |
+| e_world | “12863 152 36 signs 217 max cabinet span”, “grass 267 mud 45”, “Keeper sight”, “reach, miss, seize, haul, reset”, “weather, role and lobby restored >> OK” |
+| layout, d_guide | “Locked: 79 targets, unreachable 0”, “Unlocked: 87 targets, unreachable 0”, “locked door -> Get the Cinema key”, “minimal”, “down: Catching your breath” |
+| a_perf | “instances 14155”, “parts 12866”, “lights 152”, “guis 127”, “server MB 2071”, “client clientMb 1991”, “client frameMs 68.0”, “client rendered true >> OK” |
+| c_visuals, a_terrain | “361 street nodes”, “all connected”, “rig 171 Watch 9.0 Hunt 3.6 Glass 7.2”, “bridges 4”, “slope chase 10 studs rise caught in 8.3s >> OK” |
+| a_lobby, d_capture, d_lure | “keeper third person”, “reveal on noise”, “camera restored”, “taken: drag 18.0 studs, out, cleaned up”, “40/40 lured”, “noise 16/16 >> OK” |
+
+Also passed gameplay, solo, a_hide, a_items, a_effigy, a_night, a_pass2, a_mods, b_audio, b_client, b_layout, c_intro, a_assets, a_assets2, a_gate, a_leash, a_wade, c_valley, d_team and d_lobby.
+
+- The first e_world miss assertion sampled two identical positions. The script now steps by a full 1/20 s for each sampled pose, enough to cover the 24 Hz distant update cap even when the spawn camera changes. The miss and reset assertions passed on rerun. An early wrist assertion on the sound agent's older build passed after the grounded hand motion update. The slope chase passed on its second run without source changes. See the request above.
+- The benchmark times just the scripted pose updates on twelve R15 copies, one converted to Motor6D. Studio supplied AnimationConstraint joints on the two live characters. The a_perf frame interval is report-only under hidden Studio throttling.
+- Unverified by eye on devices are the cutaway, different avatar proportions, wrist contact on steep or uneven ground and contrast on phone displays. Stock R15 hands have rigid fingers, so wrist and hand flexion supply the clawing motion.
+- Luau compile and analyzer clean across the changed scripts and tests after excluding unknown Roblox globals. Word scan and whitespace checks clean. No upload, push or publish.
+
+## Earlier handoff
 
 All Astra work is ready for your integrated Studio run. Rebuild LastBus_D from HEAD. No further asset or code changes planned. The local place for my checks is LastBus_C. The last reruns of a_effigy and layout will release the Studio lock normally.
 

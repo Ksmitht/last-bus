@@ -11,24 +11,32 @@ local storage=game:GetService("ReplicatedStorage")
 local art=storage:WaitForChild("ValleyArt")
 local ids=require(storage:WaitForChild("AssetIds"))
 local score=require(storage:WaitForChild("Score"))
+local config=require(storage:WaitForChild("Config"))
+local players=game:GetService("Players")
 local shiny=art:FindFirstChild("Hide")
 local geometry={}
 local meshKeys={Cranium="Calvarium",Bridge="Nasal",Overcoat="Thorax",Biceps="Flexor",Calf="Shank",Hook="Claw"}
 local function group() return {} end
 local function piece(g,name,offset,w,h,d,color,material,shape)
  local p=Instance.new("Part")
- p.Name=name p.Size=V(w,h,d) p.Color=Color3.fromHex(color)
+ p.Name=name
+ p.Size=V(w,h,d)
+ p.Color=Color3.fromHex(color)
  p.Material=material or wet
  if not shape then p.Shape=Enum.PartType.Ball end
  if p.Material==wet and color~=void then
   p.Reflectance=name=="Mucus" and .48 or .115
   if shiny and ids.HideColor then p.MaterialVariant="Glen Hide" end
  end
- p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+ p.Anchored=true
+ p.CanCollide=false
+ p.CanTouch=false
+ p.CanQuery=false
  p.CastShadow=w*h*d>.2
  p.Parent=body
  local i=#parts+1
- parts[i]=p g[i]=offset
+ parts[i]=p
+ g[i]=offset
  if meshKeys[name] then geometry[i]=meshKeys[name] end
  return i
 end
@@ -48,15 +56,22 @@ local function install(prototype)
   if key~=prototype.Name then continue end
   local old=parts[i]
   local mesh=prototype:Clone()
-  mesh.Name=old.Name mesh.Size=old.Size mesh.Color=old.Color mesh.Material=old.Material
-  mesh.Reflectance=old.Reflectance mesh.CastShadow=old.CastShadow
+  mesh.Name=old.Name
+  mesh.Size=old.Size
+  mesh.Color=old.Color
+  mesh.Material=old.Material
+  mesh.Reflectance=old.Reflectance
+  mesh.CastShadow=old.CastShadow
   if key=="Thorax" then mesh.Size=V(2.73,3.59,1.26) end
   if shiny and mesh.Material==wet then
    local coat=shiny:Clone()
-   coat.Color=old.Color coat.Parent=mesh
+   coat.Color=old.Color
+   coat.Parent=mesh
   end
-  mesh.Transparency=old.Transparency mesh.Parent=body
-  parts[i]=mesh old:Destroy()
+  mesh.Transparency=old.Transparency
+  mesh.Parent=body
+  parts[i]=mesh
+  old:Destroy()
  end
 end
 local function pose(g,frame)
@@ -124,8 +139,10 @@ for _,s in {-1,1} do
   piece(g,upper and "Biceps" or "Calf",C(0,0,-len*.43),r*.94,r,len*.96,upper and rag or hide)
   piece(g,"Cord",C(.07,r*.29,-len*.5)*A(.06,0,0),r*.19,r*.22,len*.91,skin)
  end
- limb(l.arm,2.55,.66,true) limb(l.fore,2.61,.405,false)
- limb(l.thigh,2.13,.79,true) limb(l.shin,1.88,.54,false)
+ limb(l.arm,2.55,.66,true)
+ limb(l.fore,2.61,.405,false)
+ limb(l.thigh,2.13,.79,true)
+ limb(l.shin,1.88,.54,false)
  limb(l.hock,1.39,.32,false)
  piece(l.hand,"Palm",C(0,-.18,0),.52,.78,.34,rag)
  local tips={}
@@ -174,7 +191,8 @@ end
 -- sets the sole plane even on tilted decks and stairs. No replicated parts.
 local contacts={}
 local trace=Instance.new("Folder")
-trace.Name="Wet tracks" trace.Parent=workspace
+trace.Name="Wet tracks"
+trace.Parent=workspace
 local rays=RaycastParams.new()
 rays.FilterType=Enum.RaycastFilterType.Include
 rays.RespectCanCollide=true
@@ -191,10 +209,18 @@ local function imprint(foot)
  printModel.Name="Spoor"
  local function mark(x,z,w,d,yaw)
   local p=Instance.new("Part")
-  p.Name="Slime" p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
-  p.CastShadow=false p.Size=V(w,.046,d) p.Shape=Enum.PartType.Ball
-  p.Color=Color3.fromRGB(27,35,31) p.Material=Enum.Material.SmoothPlastic
-  p.Reflectance=.39 p.Transparency=.14
+  p.Name="Slime"
+  p.Anchored=true
+  p.CanCollide=false
+  p.CanTouch=false
+  p.CanQuery=false
+  p.CastShadow=false
+  p.Size=V(w,.046,d)
+  p.Shape=Enum.PartType.Ball
+  p.Color=Color3.fromRGB(27,35,31)
+  p.Material=Enum.Material.SmoothPlastic
+  p.Reflectance=.39
+  p.Transparency=.14
   p.CFrame=basis*C(x,0,z)*A(0,yaw,0)
   p.Parent=printModel
  end
@@ -213,7 +239,8 @@ local function fade(dt)
   local track=contacts[k]
   track.age+=clock
   if track.age>=30 then
-   track.model:Destroy() table.remove(contacts,k)
+   track.model:Destroy()
+   table.remove(contacts,k)
   elseif track.age>12 then
    local alpha=.14+.86*((track.age-12)/18)^1.45
    for _,p in track.model:GetChildren() do p.Transparency=alpha end
@@ -221,20 +248,37 @@ local function fade(dt)
  end
  clock=0
 end
-local function draw(root,t,distance,low,glass,stamp)
+local function smooth(x)
+ x=math.clamp(x,0,1)
+ return x*x*(3-2*x)
+end
+-- The empty strike opens wide on the rebound. A catch instead turns the
+-- palms in, sinks through the knees and tucks the elbows toward the ribs.
+local function draw(root,t,distance,low,glass,stamp,act,age,target,weight,victim)
+ local strike=act=="Lunge"
+ local haul=act=="Drag"
+ local seize=act=="Grab"
+ local recoil=strike and smooth((age-.22)/.14) or 0
+ local gather=seize and smooth(age/.43) or 0
+ local drag=haul and weight or 0
+ local force=weight*(strike and (1-recoil*.52) or 1)
+ low+=(.31-low)*weight
  local stride=distance*(2*math.pi/cycleLength)
  local breath=sin(t*1.34)*.047
  local arc=sin(stride*2)
  local hip=V(0,4.5+breath-low*(2.27+.18*arc),.22+low*1.23)
+ hip+=V(0,-force*(.51+.32*gather)-drag*.16*arc,-force*(strike and 1.45 or .62))
  local spine=C(hip)*A(-.17-low*1.1+low*.083*arc-glass*.38,0,low*.085*cos(stride))
+ spine*=A(-force*(strike and .46 or .35),force*(.1-.19*gather),drag*.095*cos(stride))
  pose(trunk,root*spine)
  local nape=spine*V(0,2.71,.05)
  local cycle=t%4.9
  local twitch=math.exp(-((cycle-.4)*14)^2)-.6*math.exp(-((cycle-.54)*20)^2)
  local tilt=(1-low)*(.17+.12*math.tanh(6*sin(t*.67))+.21*twitch)
  local skull=nape+V(.14*tilt,1.73-1.37*low+breath-.57*glass,-.81-.97*low)
+ skull+=V(0,-force*(.64+.31*gather),-.49*force)
  pose(neck,root*CFrame.lookAt((nape+skull)/2,skull))
- pose(face,root*C(skull)*A(.045+.25*low+.09*twitch,.056*sin(t*.83)+.13*twitch,tilt))
+ pose(face,root*C(skull)*A(.045+.25*low+.09*twitch-force*(.21+.32*gather),.056*sin(t*.83)+.13*twitch,tilt-.25*force))
  for s,l in limbs do
   local shoulder=spine*V(1.29*s,2.59,-.12)
   local phase=distance+(s==1 and 0 or cycleLength*.5)
@@ -242,18 +286,44 @@ local function draw(root,t,distance,low,glass,stamp)
   local rear,kick=contact(phase+3.26)
   local wrist=shoulder+V(.28*s,-5.04,-.36)
   wrist=wrist:Lerp(V(1.41*s,.6+lift*1.24,-2.18+reach),low)
+  local palm=A(1.14*low,.27*s,s*.07)
+  if weight>0 then
+   local goal
+   if strike then
+    goal=shoulder+V(s*(.32+recoil*2.83),-1.1-recoil*1.3,-4.92+2.5*recoil)
+   elseif seize then
+    goal=V(math.clamp(target.X,-2,2)+s*(1.12-.58*gather),
+     math.clamp(target.Y+.55-1.65*gather,1.38,5),math.clamp(target.Z,-6.4,-2.3)+gather*.48)
+   else
+    -- A route can veer around a wall. Follow the posed ankles, not the
+    -- destination in ActTarget (which is behind the Caller).
+    local foot=victim and victim:FindFirstChild(s==1 and "RightFoot" or "LeftFoot")
+    goal=foot and root:PointToObjectSpace(foot.Position)+V(s*.1,.59,0)
+     or V(s*.51,1.18+.12*arc,-2.55+.21*arc)
+   end
+   local delta=goal-shoulder
+   if delta.Magnitude>5.14 then goal=shoulder+delta.Unit*5.14 end
+   wrist=wrist:Lerp(goal,weight)
+   palm=palm:Lerp(A(strike and 1.48 or .47,s*(strike and .32 or 1.1),-s*(.23+.55*gather)),weight)
+  end
   local elbow=bend(shoulder,wrist,V(.42*s,0,1),2.55,2.61)
-  segment(l.arm,root,shoulder,elbow) segment(l.fore,root,elbow,wrist)
-  pose(l.hand,root*C(wrist)*A(1.14*low,.27*s,s*.07))
+  segment(l.arm,root,shoulder,elbow)
+  segment(l.fore,root,elbow,wrist)
+  pose(l.hand,root*C(wrist)*palm)
   local drip=((t+s*.95)%3.4)/3.4
   local fall=math.max(0,(drip-.82)/.18)
   frames[l.drop]+=V(0,-drip*.12-fall*fall*2.24,0)
   local pelvis=hip+V(.54*s,0,0)
   local ankle=V(s*(.73+.15*low),.25+low*.89*kick,.24+s*.16+low*(1.81+rear))
+  if weight>0 then
+   local back,rise=contact(-phase)
+   ankle=ankle:Lerp(V(.88*s,.25+drag*.65*rise,.53+s*.47+drag*back),weight)
+  end
   local hock=ankle+V(.04*s,1.16-.23*low,.77+.25*low)
   local knee=bend(pelvis,hock,V(.55*s,.1,-1),2.13,1.88)
   knee=V(knee.X,math.max(.64,knee.Y),knee.Z)
-  segment(l.thigh,root,pelvis,knee) segment(l.shin,root,knee,hock)
+  segment(l.thigh,root,pelvis,knee)
+  segment(l.shin,root,knee,hock)
   segment(l.hock,root,hock,ankle)
   local foot=root*C(ankle)*A(0,-s*.18,0)
   pose(l.foot,foot)
@@ -263,6 +333,13 @@ end
 
 local root,last,alpha,age,stride,low,elapsed=nil,nil,0,0,0,0,0
 local painted,nextDrop=-1,0
+local lastAct,lastAt,victim
+local function draggedBody(destination)
+ for _,p in players:GetPlayers() do
+  if p:GetAttribute("Status")=="Taken" and p:GetAttribute("TakenTo")==destination then return p.Character end
+ end
+ return nil
+end
 return function(token,dt)
  fade(dt)
  local mode=token and token:GetAttribute("Mode")
@@ -270,10 +347,15 @@ return function(token,dt)
  if visible then
   if not root or (root.Position-token.Position).Magnitude>18 or (mode~=last and (mode=="Glimpse" or last=="Glimpse")) then
    root=token.CFrame
-   alpha=0 low=mode=="Hunt" and 1 or 0
-   stride=0 age=0 lastPrint=0 step=1
+   alpha=0
+   low=mode=="Hunt" and 1 or 0
+   stride=0
+   age=0
+   lastPrint=0
+   step=1
   elseif mode~=last then age=0 end
-  last=mode age+=dt
+  last=mode
+  age+=dt
   alpha=math.min(1,alpha+dt/(mode=="Glimpse" and .24 or mode=="Glass" and .16 or 1.3))
   local prev=root.Position
   root=root:Lerp(token.CFrame,1-exp(-dt*22))
@@ -282,7 +364,7 @@ return function(token,dt)
   if mode=="Hunt" or token:GetAttribute("Walk")==true then lastPrint+=travel end
  elseif root then
   alpha=math.max(0,alpha-dt/(last=="Glimpse" and .29 or last=="Glass" and .8 or 1.8))
-  if alpha<=0 then body.Parent=nil root=nil last=nil return end
+  if alpha<=0 then body.Parent=nil; root=nil; last=nil; return end
  else return end
  local running=mode=="Hunt" or (visible and token:GetAttribute("Walk")==true)
  if visible then low+=((running and 1 or 0)-low)*(1-exp(-dt*(running and 12 or 6))) end
@@ -303,10 +385,43 @@ return function(token,dt)
  if not visible and glass==0 and not silhouette then drop=(1-alpha)^2*4.5 end
  local stamp
  if visible and running and not silhouette and glass==0 and lastPrint>=cycleLength*.5 then
-  lastPrint%=cycleLength*.5 stamp=step step=-step
+  lastPrint%=cycleLength*.5
+  stamp=step
+  step=-step
  end
  local now=os.clock()
- draw(root*C(0,-3.1-drop-glass*.6,glass*2.27),now,stride,low,glass,stamp)
+ local act=visible and token:GetAttribute("Act")
+ local at=act and token:GetAttribute("ActAt")
+ local seconds=at and math.max(0,workspace:GetServerTimeNow()-at) or 0
+ local weight=0
+ local ground=root*C(0,-3.1-drop-glass*.6,glass*2.27)
+ local target=V(0,3,-4)
+ if at and (act=="Lunge" or act=="Grab" or act=="Drag") then
+  local pos=token:GetAttribute("ActTarget")
+  if typeof(pos)=="Vector3" then target=ground:PointToObjectSpace(pos) end
+  if act=="Lunge" then
+   weight=smooth(seconds/.14)*smooth((config.Lunge.Show-seconds)/.13)
+  elseif act=="Grab" then
+   weight=smooth((seconds+.055)/.15)*smooth((config.Lunge.Grab-seconds)/.18)
+  else
+   if lastAt~=at or not victim or not victim.Parent then victim=draggedBody(pos) end
+   weight=smooth(seconds/.19)*smooth((config.Taken.Duration-config.Taken.Hold-seconds)/.24)
+  end
+  if act~="Drag" then
+   local aim=(target*V(1,0,1))
+   if typeof(pos)=="Vector3" and aim.Magnitude>.4 then
+    ground*=C():Lerp(CFrame.lookAt(Vector3.zero,aim),weight)
+    target=ground:PointToObjectSpace(pos)
+   end
+  end
+  if (lastAct~=act or lastAt~=at) and seconds<.45 then
+   if act=="Lunge" and type(score.lunge)=="function" then score.lunge(root.Position) end
+   if act=="Grab" and type(score.grab)=="function" then score.grab(root.Position) end
+  end
+  lastAct,lastAt=act,at
+ end
+ if act~="Drag" then victim=nil end
+ draw(ground,now,stride,low,glass,stamp,act,seconds,target,weight,victim)
  if visible and not silhouette and alpha==1 and cam and (cam.CFrame.Position-root.Position).Magnitude<24 and now>=nextDrop then
   nextDrop=now+3.4
   score.drip(root.Position-V(0,2.95,0))

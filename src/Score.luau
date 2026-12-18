@@ -6,6 +6,7 @@ local SoundService=game:GetService("SoundService")
 local ContentProvider=game:GetService("ContentProvider")
 local Storage=game:GetService("ReplicatedStorage")
 local list=require(Storage:WaitForChild("Sounds"))
+local Land=require(Storage:WaitForChild("Land"))
 local Score={failed={},hiding=false,weather="Clear",muted=false}
 local failed=Score.failed
 local cues=Instance.new("BindableEvent")
@@ -25,12 +26,27 @@ local function cue(kind,pos,range)
 end
 local function group(name)
  local g=SoundService:FindFirstChild(name) or Instance.new("SoundGroup")
- g.Name=name g.Volume=1 g.Parent=SoundService
+ g.Name=name
+ g.Volume=1
+ g.Parent=SoundService
  return g
 end
 local world,own=group("World"),group("Self")
+-- Catch overlapping impacts without pushing the ambient floor up.
+for _,bus in {world,own} do
+ local compressor=Instance.new("CompressorSoundEffect")
+ compressor.Threshold=-10
+ compressor.Attack=.006
+ compressor.Release=.26
+ compressor.Ratio=6
+ compressor.Parent=bus
+end
 local muffle=world:FindFirstChild("Muffle") or Instance.new("EqualizerSoundEffect")
-muffle.Name="Muffle" muffle.LowGain=0 muffle.MidGain=0 muffle.HighGain=0 muffle.Parent=world
+muffle.Name="Muffle"
+muffle.LowGain=0
+muffle.MidGain=0
+muffle.HighGain=0
+muffle.Parent=world
 local loops={}
 local function source(e,fb)
  if e.file then return "rbxasset://sounds/"..e.file end
@@ -57,7 +73,8 @@ local function make(name,parent,gain,speed,private)
  s.Parent=parent
  if not s.Looped then
   s.Ended:Once(function() task.delay(.1,function() s:Destroy() end) end)
-  task.delay(40,function() if s.Parent then s:Destroy() end end)
+  -- Terrain attachments already have a short lifetime, even when playback fails.
+  if not parent:IsA("Attachment") then game:GetService("Debris"):AddItem(s,40) end
  end
  return s
 end
@@ -71,7 +88,9 @@ Score.play=play
 -- A point in space for positional one-shots.
 local function at(pos,life)
  local a=Instance.new("Attachment")
- a.Name="Sound point" a.WorldPosition=pos a.Parent=workspace.Terrain
+ a.Name="Sound point"
+ a.WorldPosition=pos
+ a.Parent=workspace.Terrain
  task.delay(life or 14,function() a:Destroy() end)
  return a
 end
@@ -87,14 +106,137 @@ local function runoff(sound,hit)
   task.delay(.2,function() sound:Destroy() end)
  end)
 end
+local function audible(pos,range)
+ local cam=workspace.CurrentCamera
+ return cam and (cam.CFrame.Position-pos).Magnitude<range
+end
+local function hit(parent,name,gain,pitch,length,range)
+ if not parent.Parent then return end
+ local s=make(name,parent,gain,pitch*(.94+math.random()*.12))
+ if not s then return end
+ if range then s.RollOffMaxDistance=range end
+ s:Play()
+ runoff(s,length)
+ return s
+end
+
+-- Impact, pitch, grain, pitch, grain gain. Trim the source clips before their second transient.
+local soles={
+ Road={"Step2",1.68,"Rustle",1.9,.105},
+ Concrete={"Step",1.48,"GlassTap2",1.37,.07},
+ Wood={"DoorShut",1.8,"DoorCreak",1.33,.21},
+ Tile={"GlassTap",1.67,"Step2",1.81,.13},
+ Gravel={"Rustle",1.6,"Keys",.82,.2},
+ Earth={"Rustle",.92,"Step",1.19,.1},
+ Metal={"Breaker",1.85,"Keys",1.5,.21},
+ Water={"Splash",1.05,"Wade",1.16,.33},
+}
+local surfaces={
+ Asphalt="Road",Concrete="Concrete",Pavement="Concrete",Wood="Wood",WoodPlanks="Wood",
+ Slate="Tile",Marble="Tile",Pebble="Gravel",Grass="Earth",LeafyGrass="Earth",Mud="Earth",
+ Sand="Earth",Ground="Earth",Metal="Metal",DiamondPlate="Metal",CorrodedMetal="Metal",
+ Foil="Metal",Water="Water",
+}
+function Score.surface(material,wet)
+ return wet and "Water" or surfaces[material and material.Name] or "Concrete"
+end
+local function contact(pos,surface,gain,pitch,kind,range)
+ if not audible(pos,range) then return end
+ if kind then cue(kind,pos,range) end
+ local bank=soles[surface]
+ local point=at(pos,.8)
+ point.Name=surface.." contact"
+ local water=surface=="Water"
+ hit(point,bank[1],gain*(water and .51 or .24),bank[2]*pitch,water and .2 or .082,range)
+ task.delay(.025+math.random()*.03,function()
+  hit(point,bank[3],gain*bank[5],bank[4]*pitch,water and .22 or .105,range)
+ end)
+ return point
+end
+local recentSteps,lastStep=0,0
+function Score.step(pos,material,speed,side,ownFeet)
+ local surface=Score.surface(material)
+ local run=math.clamp((speed-12)/9,0,1)
+ local range=32+run*14
+ if not audible(pos,range) then return end
+ -- Reduce overlapping footfalls in a group. Keep the local player's pace audible.
+ local t=os.clock()
+ recentSteps=recentSteps*math.exp((lastStep-t)*4)+1
+ lastStep=t
+ local gain=(side and .68 or .61)+.32*run
+ if not ownFeet then gain/=math.sqrt(math.max(1,recentSteps*.58)) end
+ local pitch=(side and 1.04 or .96)+run*.09
+ local kind
+ if not ownFeet then kind=surface=="Wood" and "Creak" or "Footsteps" end
+ return contact(pos,surface,gain,pitch,kind,range)
+end
+function Score.jump(pos,material,landed)
+ local surface=Score.surface(material)
+ local a=contact(pos,surface,landed and 1.4 or .59,landed and .82 or 1.19,landed and "Jump" or "Scrape",48)
+ if a then hit(a,landed and "Step" or "Rustle",landed and .23 or .2,1.26,.14,48) end
+end
 function Score.splash(pos)
- cue("Splash",pos,68)
- local point=at(pos,1)
- runoff(play("Splash",point,.86,.96+math.random()*.2),.22)
- task.delay(.1,function() runoff(play("Wade",point,.7,1+math.random()*.2),.24) end)
+ return contact(pos,"Water",1,1,"Splash",68)
+end
+function Score.wade(pos)
+ return contact(pos,"Water",1.38,.85,"Wade",52)
 end
 function Score.drip(pos)
  runoff(play("Drip",at(pos,1),.85,.91+math.random()*.22),.1)
+end
+
+function Score.lunge(pos)
+ if not audible(pos,80) then return end
+ cue("Lunge",pos,80)
+ local a=at(pos,1.15)
+ hit(a,"Whoosh",.97,1.22,.35,80)
+ task.delay(.11,hit,a,"Rasp",.32,1.54,.34,80)
+end
+function Score.grab(pos)
+ if not audible(pos,75) then return end
+ cue("Grab",pos,75)
+ local a=at(pos,1.5)
+ hit(a,"Step2",.49,.75,.31,75)
+ hit(a,"Rustle",.61,.8,.43,75)
+ task.delay(.14,hit,a,"Growl",.41,.72,.71,75)
+end
+function Score.collapse(pos)
+ if not audible(pos,66) then return end
+ cue("Collapse",pos,66)
+ local a=at(pos,1.5)
+ hit(a,"Step",.54,.68,.33,66)
+ hit(a,"Boom",.46,.97,.7,66)
+ task.delay(.12,hit,a,"Exhale",.52,1.18,.63,45)
+end
+function Score.crawl(pos)
+ if not audible(pos,25) then return end
+ -- Bodies calls once per arm stroke. Sample under the elbow, including terrain.
+ local filter=RaycastParams.new()
+ filter.FilterType=Enum.RaycastFilterType.Include
+ filter.FilterDescendantsInstances={workspace.Terrain,workspace:FindFirstChild("Briar Glen")}
+ local floor=workspace:Raycast(pos+Vector3.yAxis,Vector3.new(0,-6,0),filter)
+ local a=contact(pos,Score.surface(floor and floor.Material),.38,.69,"Crawl",25)
+ if a then hit(a,"Rustle",.24,.85,.31,25) end
+end
+function Score.drag(pos,duration)
+ cue("Drag",pos,86)
+ local a=at(pos,duration)
+ a.Name="Drag"
+ local voice=hit(a,"Whisper",.45,.67,duration*.69,86)
+ if voice then
+  local eq=Instance.new("EqualizerSoundEffect")
+  eq.HighGain=-22
+  eq.MidGain=-5
+  eq.Parent=voice
+ end
+ hit(a,"Rustle",.5,.54,duration*.83,66)
+ local t=.07
+ while t<duration-.12 do
+  task.delay(t,hit,a,"DoorCreak",.34,1.65,.17,50)
+  task.delay(t+.09,hit,a,"Step2",.21,1.51,.09,50)
+  t+=.36+math.random()*.36
+ end
+ return a
 end
 local function loop(name,private)
  local s=make(name,SoundService,0,1,private)
@@ -118,15 +260,23 @@ local function fail(name)
  failed[name]=true
  local l=loops[name]
  if l then
-  if list[name].fallback then apply(l.sound,name,l.gain,l.speed) l.sound:Play() else l.sound:Destroy() loops[name]=nil end
+  if list[name].fallback then
+   apply(l.sound,name,l.gain,l.speed)
+   l.sound:Play()
+  else
+   l.sound:Destroy()
+   loops[name]=nil
+  end
  end
 end
 Score.fail=fail
 task.spawn(function()
  local probes,byId={}, {}
  for name,e in list do
-  local s=Instance.new("Sound") s.SoundId=source(e,false)
-  table.insert(probes,s) byId[s.SoundId]=name
+  local s=Instance.new("Sound")
+  s.SoundId=source(e,false)
+  table.insert(probes,s)
+  byId[s.SoundId]=name
  end
  pcall(function()
   ContentProvider:PreloadAsync(probes,function(id,status)
@@ -149,49 +299,93 @@ local function tone(where,semi,gain,voice)
  local s=make(voice or "Note",where,gain,2^(semi/12))
  if not s then return end
  local room=Instance.new("ReverbSoundEffect")
- room.DecayTime=3.3 room.WetLevel=-5 room.DryLevel=-2
+ room.DecayTime=3.3
+ room.WetLevel=-5
+ room.DryLevel=-2
  room.Parent=s
  s:Play()
 end
 Score.tone=tone
 function Score.door(part,open)
- if not part then return end
+ if not part or not audible(part.Position,58) then return end
  cue("Door",part.Position,list.DoorCreak.max or 58)
- if open then
-  play("DoorOpen",part,1,.95+math.random()*.1)
-  play("DoorCreak",part,1,.92+math.random()*.16)
- else
-  play("DoorCreak",part,.7,1.15)
-  task.delay(.42,function() if part.Parent then play("DoorShut",part) end end)
+ hit(part,open and "DoorOpen" or "Click",.62,1.1,.33)
+ task.delay(.09,hit,part,"DoorCreak",.79,.79+math.random()*.39,.72)
+ task.delay(.54,hit,part,open and "Step2" or "DoorShut",open and .29 or .73,.87,.45)
+ task.delay(.61,hit,part,"Click",.31,.89,.14)
+end
+function Score.rattle(panel)
+ if not cue("Rattling",panel.Position,54) then return end
+ for i,t in {0,.12,.29} do
+  task.delay(t,hit,panel,"DoorOpen",.41,1.08+i*.15,.105,54)
+  task.delay(t+.02,hit,panel,"Keys",.45,.92,.105,54)
  end
+end
+function Score.search()
+ if not cue("Knock") then return end
+ for _,t in {0,.23,.76+math.random()*.24} do
+  task.delay(t,hit,SoundService,"GlassTap2",.42,.6,.21)
+ end
+ task.delay(.87,hit,SoundService,"Rustle",.55,.58,.69)
 end
 function Score.glass(pane)
  if not pane then return end
  cue("Glass",pane.Position,list.GlassTap.max)
- for j,offset in {0,.17,.53} do
+ for j,offset in {0,.12+math.random()*.13,.47+math.random()*.28} do
   task.delay(offset,function()
    if not pane.Parent then return end
-   local tap=play(j==2 and "GlassTap2" or "GlassTap",pane,1.45,1-j*.067)
+   local tap=hit(pane,j==2 and "GlassTap2" or "GlassTap",.89,1-j*.067,.38,70)
    if tap then tap.RollOffMinDistance=19 end
-   if j==3 then play("Boom",pane,.64,1.12) end
+   if j==3 then
+    hit(pane,"Boom",.54,1.12,1.3,70)
+    hit(pane,"Rasp",.27,.71,.91,70)
+   end
   end)
  end
 end
 function Score.switch(part,power)
  if not part then return end
- cue(power and "Power" or "Switch",part.Position,power and list.Breaker.max or list.Buzz.max)
- play("Click",part)
- play("Buzz",part,.38,1.26)
- if power then
-  play("Breaker",part)
-  play("Hum",part)
-  task.delay(.27,function() play("Breaker",SoundService,.41,.78) end)
+ local trip=not power and part.Parent and part.Parent.Name=="Relays"
+ local range=power and list.Breaker.max or list.Buzz.max
+ cue(power and "Power" or "Switch",part.Position,range)
+ hit(part,"Click",.6,1.07,.22,range)
+ task.delay(power and .19 or .39,hit,part,"Buzz",.38,trip and .62 or 1.26,.36,range)
+ if trip then
+  hit(SoundService,"Lamp",.38,.76,.55)
+  task.delay(.31,hit,SoundService,"Boom",.41,.7,1.2)
+  cue("Thud")
+ elseif power then
+  task.delay(.18,hit,part,"Breaker",.88,1.02,.95,range)
+  task.delay(.27,hit,part,"Hum",.87,.95,2.2,range)
+  task.delay(.35,hit,SoundService,"Breaker",.31,.78,.71)
+  cue("Relay")
+ else
+  task.delay(.43,function()
+   if not part.Parent then return end
+   cue("Fuse",part.Position,56)
+   hit(part,"Breaker",.42,1.49,.24,56)
+   hit(part,"Lamp",.29,1.34,.21,56)
+  end)
  end
+end
+function Score.ready()
+ if not cue("Relay") then return end
+ hit(SoundService,"Breaker",.4,1.32,.24)
+ task.delay(.14,hit,SoundService,"Hum",.54,.76,.92)
+ task.delay(.28,hit,SoundService,"Ping",.43,.8,.4)
+end
+function Score.battery()
+ cue("Battery")
+ hit(SoundService,"Torch",.75,.83,.3)
+ task.delay(.19,hit,SoundService,"Buzz",.34,.72,.21)
+ task.delay(.47,hit,SoundService,"Click",.29,.78,.16)
 end
 local function spatial(name,parent,gain,speed,wet)
  local s=make(name,parent,gain,speed)
  local room=Instance.new("ReverbSoundEffect")
- room.DecayTime=3.7 room.DryLevel=-1 room.WetLevel=wet
+ room.DecayTime=3.7
+ room.DryLevel=-1
+ room.WetLevel=wet
  room.Parent=s
  s:Play()
  return s
@@ -201,25 +395,40 @@ function Score.whisper()
  cue("Whisper")
  local s=make("Whisper",SoundService,1,1.2,true)
  local eq=Instance.new("EqualizerSoundEffect")
- eq.LowGain=-11 eq.MidGain=2 eq.HighGain=3 eq.Parent=s
+ eq.LowGain=-11
+ eq.MidGain=2
+ eq.HighGain=3
+ eq.Parent=s
  s:Play()
  play("Exhale",SoundService,.88,1.14,true)
  task.delay(.18,function() play("Whisper",SoundService,.31,.83,true) end)
 end
 function Score.caught()
  cue("Captured")
- play("Boom",SoundService,1.35,.75,true)
- play("Step2",SoundService,.75,.69,true)
+ runoff(play("Boom",SoundService,.91,.75,true),1.4)
+ play("Step2",SoundService,.51,.69,true)
 end
 -- Someone else was captured at pos, d studs away.
 function Score.captured(pos,d)
  cue("Captured",pos,260)
- local s=make("Sting",at(pos,20),math.clamp(1.4-d/110,.35,1),.85)
+ local s=make("Sting",at(pos,4),math.clamp(1.25-d/110,.35,.85),.74+math.random()*.25)
  if not s then return end
- s.RollOffMinDistance=30 s.RollOffMaxDistance=260
+ s.RollOffMinDistance=30
+ s.RollOffMaxDistance=260
  local room=Instance.new("ReverbSoundEffect")
- room.DecayTime=4.5 room.WetLevel=0 room.DryLevel=-6 room.Parent=s
+ room.DecayTime=4.5
+ room.WetLevel=0
+ room.DryLevel=-6
+ room.Parent=s
  s:Play()
+ runoff(s,2.2)
+end
+function Score.distress(pos,taken)
+ if not audible(pos,210) or not cue("Scream",pos,210) then return end
+ local a=at(pos,3)
+ local s=hit(a,taken and "Rasp" or "Exhale",.46,taken and 1.46 or 1.29,1.35,210)
+ if s then s.RollOffMinDistance=38 end
+ task.delay(.18,hit,a,"Whisper",.24,.93,.85,210)
 end
 function Score.blackout(pos)
  cue("Blackout",pos)
@@ -227,14 +436,19 @@ function Score.blackout(pos)
  local origin=at(pos,22)
  for j=1,5 do
   task.delay(j*.08,function()
-   if buzz.Parent then buzz.PlaybackSpeed=1.19-j*.16 buzz.Volume*=.78 end
+   if buzz.Parent then
+    buzz.PlaybackSpeed=1.19-j*.16
+    buzz.Volume*=.78
+   end
   end)
  end
  task.delay(.32,function()
-  play("Breaker",SoundService,1.1,.74)
-  play("Boom",SoundService,.94,.8)
-  local howl=spatial("Howl",origin,1.3,.76,-3)
-  howl.RollOffMinDistance=95 howl.RollOffMaxDistance=620
+  hit(SoundService,"Breaker",.86,.74,.66)
+  hit(SoundService,"Boom",.8,.8,1.3)
+  local howl=spatial("Howl",origin,.9,.68+math.random()*.21,-3)
+  howl.RollOffMinDistance=95
+  howl.RollOffMaxDistance=620
+  runoff(howl,3.5)
  end)
 end
 local lastCall
@@ -246,17 +460,138 @@ function Score.mimic(pos)
  local pitch=.8+math.random()*.14
  local call=spatial(name,origin,1,pitch,-7)
  local tear=Instance.new("DistortionSoundEffect")
- tear.Level=.19 tear.Parent=call
+ tear.Level=.19
+ tear.Parent=call
  task.delay(.12,function() spatial(name,origin,.27,pitch*.74,-2) end)
  task.delay(.76,function()
   local breath=spatial("Whisper",origin,.21,1.1,-4)
-  breath.RollOffMinDistance=26 breath.RollOffMaxDistance=100
+  breath.RollOffMinDistance=26
+  breath.RollOffMaxDistance=100
  end)
 end
 function Score.glimpse(pos)
  cue("Growl",pos,152)
  local s=spatial("Rasp",at(pos,9),.5,1.37,-6)
- s.RollOffMinDistance=48 s.RollOffMaxDistance=152
+ s.RollOffMinDistance=48
+ s.RollOffMaxDistance=152
+end
+-- Range, envelope, throat, pitch, alternate overtones. CryAt seeds the same performance for every ear.
+local cries={
+ Groan={880,3.6,"Growl",.52,{"Rasp","Whisper","Exhale"}},
+ Howl={665,4.3,"Howl",.84,{"Growl","Rasp","Caw2"}},
+ Shriek={340,1.75,"Rasp",1.63,{"Sting","Caw","Growl"}},
+ Click={69,.68,"Click",1.46,{"Drip","GlassTap","Breath"}},
+ Rattle={96,1.3,"Keys",.66,{"DoorCreak","Rustle","Click"}},
+ Breath={42,1.95,"Breath",.76,{"Exhale","Whisper","Rasp"}},
+ Taken={920,5.1,"Howl",.61,{"Whisper","Rasp","Sting"}},
+}
+local calling={}
+local quietUntil=0
+function Score.silenceCries()
+ for a in calling do a:Destroy() end
+ table.clear(calling)
+ quietUntil=0
+end
+local function reflection(pos,eye,exclude)
+ local wall,path
+ for _,v in Land.outline do
+  if exclude and (v-exclude).Magnitude<230 then continue end
+  local length=(pos-v).Magnitude+(v-eye).Magnitude
+  if not path or length<path then wall,path=v,length end
+ end
+ return wall+Vector3.yAxis*22,path
+end
+local function valleyVoice(parent,name,gain,pitch,length,range,far,copy)
+ local s=make(name,parent,gain,pitch)
+ if not s then return end
+ s.RollOffMode=Enum.RollOffMode.LinearSquare
+ s.RollOffMinDistance=math.min(35,range*.29)
+ s.RollOffMaxDistance=range
+ local eq=Instance.new("EqualizerSoundEffect")
+ eq.HighGain=-3-21*far
+ eq.MidGain=-5*far
+ eq.Parent=s
+ local room=Instance.new("ReverbSoundEffect")
+ room.DecayTime=1.25+far*4.6
+ room.DryLevel=-2-4*far
+ room.WetLevel=-13+12*far
+ room.Parent=s
+ if not copy then
+  local echo=Instance.new("EchoSoundEffect")
+  echo.Delay=.17+far*.23
+  echo.Feedback=.18+far*.24
+  echo.WetLevel=-15+8*far
+  echo.Parent=s
+ end
+ s:Play()
+ runoff(s,length)
+ return s
+end
+-- Sound has no negative playback. Crossfade short grains in reverse order from the tail.
+local function backwards(a,sample,range,pitch)
+ if not a.Parent or not sample or sample.TimeLength<.4 then return end
+ local endTime=sample.TimeLength*.89
+ for i=0,4 do
+  task.delay(i*.071,function()
+   if not a.Parent then return end
+   local s=make(sample.Name,a,0,pitch)
+   if not s then return end
+   s.RollOffMode=Enum.RollOffMode.LinearSquare
+   s.RollOffMaxDistance=range
+   s.TimePosition=endTime*(1-i*.105)
+   s:Play()
+   tweens:Create(s,TweenInfo.new(.045),{Volume=.025+i*.009}):Play()
+   runoff(s,.064)
+  end)
+ end
+end
+function Score.cry(kind,pos,stamp)
+ local bank=cries[kind]
+ if not bank or not audible(pos,bank[1]) then return end
+ local eye=workspace.CurrentCamera.CFrame.Position
+ local distance=(pos-eye).Magnitude
+ local far=math.clamp(distance/math.min(bank[1],490),0,1)
+ local rng=Random.new(math.floor(stamp*1000)%2147483647)
+ local pitch=bank[4]*rng:NextNumber(.81,1.16)
+ local length=bank[2]*rng:NextNumber(.83,1.1)
+ local harmony=bank[5][rng:NextInteger(1,3)]
+ local arrive=math.max(0,stamp+distance/410-workspace:GetServerTimeNow())
+ local direct=at(pos,arrive+length+2.7)
+ direct.Name="Cry "..kind
+ calling[direct]=true
+ direct.Destroying:Once(function() calling[direct]=nil end)
+ quietUntil=os.clock()+arrive+length+.55
+ task.delay(arrive,function()
+  if not direct.Parent then return end
+  cue(kind,pos,bank[1])
+  local voice=valleyVoice(direct,bank[3],.71,pitch,length,bank[1],far,false)
+  task.delay(rng:NextNumber(.06,.28),function()
+   if direct.Parent then valleyVoice(direct,harmony,.28,rng:NextNumber(.55,1.22),length*.76,bank[1],far,true) end
+  end)
+  if kind=="Click" or kind=="Rattle" then
+   for i=1,rng:NextInteger(2,4) do
+    task.delay(.108*i,hit,direct,bank[3],.38/i,pitch/(1+i*.18),.09,bank[1])
+   end
+  else
+   task.delay(length*.42,backwards,direct,voice,bank[1],pitch*.88)
+  end
+  local wall
+  for i=1,2 do
+   local origin,path=reflection(pos,eye,wall)
+   wall=origin
+   local waitFor=.14*i+(path-distance)/460
+   task.delay(waitFor,function()
+    if not direct.Parent then return end
+    local a=Instance.new("Attachment")
+    a.Name="Valley return"
+    a.Parent=direct
+    a.WorldPosition=origin
+    local gain=(i==1 and .21 or .125)*(1-distance/bank[1])^2
+    valleyVoice(a,bank[3],gain,pitch*(1-.065*i),length*.81,1050,.76+.24*far,true)
+   end)
+  end
+ end)
+ return direct
 end
 -- The leash comes off: one deep groan heard everywhere at once (not positional), slowed and layered so it reads as
 -- something huge exhaling across the whole valley.
@@ -274,17 +609,24 @@ function Score.unleash()
     end)
    end
    local eq=Instance.new("EqualizerSoundEffect")
-   eq.LowGain=8 eq.MidGain=-2 eq.HighGain=-14 eq.Parent=s
+   eq.LowGain=8
+   eq.MidGain=-2
+   eq.HighGain=-14
+   eq.Parent=s
    local room=Instance.new("ReverbSoundEffect")
-   room.DecayTime=6.5 room.Density=1 room.Diffusion=1 room.WetLevel=-2 room.DryLevel=-3 room.Parent=s
+   room.DecayTime=6.5
+   room.Density=1
+   room.Diffusion=1
+   room.WetLevel=-2
+   room.DryLevel=-3
+   room.Parent=s
    s:Play()
   end)
  end
- layer("Growl",1.6,.38)
- layer("Rasp",1.2,.42,.35)
- layer("Growl",1.25,.31,1.1)
- layer("Boom",.9,.45,.05)
- layer("Howl",.5,.4,.6,4)
+ -- The synced Groan supplies the directional voice over this diffuse low end.
+ layer("Growl",.57,.33+math.random()*.09)
+ layer("Rasp",.33,.42,.35,2)
+ layer("Boom",.51,.45,.05,1.6)
 end
 function Score.walkie()
  -- Several teammates can join the radio at once. Use one shared burst.
@@ -298,11 +640,18 @@ function Score.ping(part)
  if part and part:IsA("BasePart") then play("Click",part,.58,1.3) end
 end
 function Score.torch() play("Torch",SoundService,1,.95+math.random()*.1,true) end
-function Score.keys() play("Keys",SoundService,1,1,true) end
+function Score.keys()
+ cue("Key")
+ play("Keys",SoundService,.82,.9+math.random()*.18,true)
+ task.delay(.22,hit,SoundService,"Click",.27,1.38,.17)
+end
 local restless=false
 function Score.setRestless(on) restless=on end
 function Score.event(kind,pos)
- if kind=="Mimic" then return Score.mimic(pos) end
+ if kind=="Mimic" then
+  Score.mimic(pos)
+  return
+ end
  local sound=list[kind=="Crows" and "Caw" or kind]
  if not sound then return end
  cue(kind,pos,sound.max)
@@ -331,7 +680,9 @@ end
 function Score.hide(on)
  Score.hiding=on
  cue("Breath")
- if on then play("Rustle",SoundService,1,1,true) play("Breath",SoundService,1,.9,true)
+ if on then
+  play("Rustle",SoundService,1,1,true)
+  play("Breath",SoundService,1,.9,true)
  else play("Exhale",SoundService,1,1,true) end
 end
 function Score.setWeather(kind) Score.weather=kind or "Clear" end
@@ -350,6 +701,8 @@ function Score.climax(pos)
  departure=origin
  local siren=spatial("Siren",origin,.15,.43,-5)
  cue("Siren",pos)
+ hit(origin,"Boom",.47,.64,1.9,760)
+ task.delay(.36,hit,origin,"AirBrake",.55,.69,1.69,480)
  task.spawn(function()
   local start=os.clock()
   local nextHorn=2
@@ -376,7 +729,6 @@ function Score.climax(pos)
 end
 local pattern={-24,-12,-23,false,-17,-11,false,-23,-24,false,-12,-11,-17,false,-23,false}
 local beat,lastNote,amount,foot,stepIndex,owl,wet,hush,beatRate=0,0,0,0,0,os.clock()+40,0,0,0
-local nextRasp,nextClick,nextSnarl=0,0,0
 local gait={.095,.158,.097,.155}
 -- Distance is very large in Quiet. A window scare unlocks the music.
 function Score.update(dt,distance,hunting,scared,token,night)
@@ -401,33 +753,22 @@ function Score.update(dt,distance,hunting,scared,token,night)
   if beat%4==1 then tone(SoundService,-29,amount*.3) end
  end
  if night and token and distance<65 and token:GetAttribute("Mode")~="Glimpse" then
-  if t>=nextRasp then
-   nextRasp=t+4.6+math.random()*1.6
-   cue("Breath",token.Position,list.Rasp.max)
-   play("Rasp",token,1,hunting and 1.16 or .79)
-  end
-  if t>=nextClick and distance<39 then
-   nextClick=t+2.2+math.random()*2.3
-   play("Click",token,.8,1.39)
-   task.delay(.093,function() if token.Parent then play("Click",token,.61,.89) end end)
-  end
-  if hunting and t>=nextSnarl then
-   nextSnarl=t+2.62+math.random()*.7
-   cue("Growl",token.Position,list.Growl.max)
-   play("Growl",token,1.16,.85+math.random()*.18)
-  end
+  -- Only the gait tracks him continuously. Voice stays at the synced point of origin.
   if (hunting or token:GetAttribute("Walk")) and t>=foot then
    stepIndex=stepIndex%4+1
    foot=t+gait[stepIndex]*(hunting and 1 or 1.81)
    local heavy=stepIndex%2==1
    cue("Footsteps",token.Position,list.Step.max)
-   local step=play(heavy and "Step" or "Step2",token,heavy and 1.15 or .57,(heavy and 1 or 1.48)+math.random()*.1)
+   local gain=(heavy and .84 or .43)*(t<quietUntil and .69 or 1)
+   local step=play(heavy and "Step" or "Step2",token,gain,(heavy and 1 or 1.48)+math.random()*.1)
    step.RollOffMinDistance=15
   end
  end
  -- Hiding: muffle the world, heartbeat quickens as he approaches.
  hush+=((Score.hiding and 1 or 0)-hush)*k(4)
- muffle.HighGain=-38*hush muffle.MidGain=-14*hush muffle.LowGain=2*hush
+ muffle.HighGain=-38*hush
+ muffle.MidGain=-14*hush
+ muffle.LowGain=2*hush
  local near=math.clamp((70-distance)/60,0,1)
  if Score.hiding and beatRate>.1 then cue("Heartbeat") end
  local wantBeat=Score.hiding and (.35+.65*near) or 0

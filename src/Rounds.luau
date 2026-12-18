@@ -1174,6 +1174,19 @@ local function begin()
     end
     e.hum.WalkSpeed=(if e.hiding or t<(e.holdUntil or 0) then 0 elseif e.role=="Keeper" then (sprint and 19 or 14.5)*hunterSpeed else (sprint and 21 or 13))
      *(wet and (e.role=="Keeper" and (wade.Keeper or .7) or (wade.Player or .55)) or 1)
+    -- Jumping: standing survivors hop low obstacles; landing after a moment in the air is heard.
+    local jump=Config.Jump or {}
+    local hop=if e.role=="Keeper" or e.hiding or t<(e.holdUntil or 0) then 0 else (jump.Height or 0)
+    if e.hum.JumpHeight~=hop then
+     e.hum.JumpHeight=hop
+     e.hum.JumpPower=math.sqrt(2*workspace.Gravity*hop)
+    end
+    if e.hum.FloorMaterial==Enum.Material.Air then
+     e.airSince=e.airSince or t
+    elseif e.airSince then
+     if t-e.airSince>.3 then noise(p,jump.Noise or .35) end
+     e.airSince=nil
+    end
     p:SetAttribute("Energy",math.floor(e.energy))
     -- Noise: sprinting is loud, everything decays back to silence.
     local level=e.noise

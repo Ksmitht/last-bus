@@ -147,3 +147,17 @@ Run Studio tests with `scripts\runall.ps1` (it takes `tools\studio.lock`, shared
 didn't start). Build first (see notes/opus-p.md for the build command). Each agent adds its own tests for its features
 (`tests/d_*.luau` for Opus-D, `tests/e_*.luau` for Astra; Astra may add test files under tests/ with that prefix only).
 Before finishing: full suite green, compile + analyzer clean on your files, banned-word grep empty.
+
+## Lead integration (2026-12-18)
+
+Both Codex agents stopped on a usage limit after committing their features; the lead committed their last test fix and
+notes. Lead changes: a_terrain sets the token after `hunt()` (Astra's request); standing survivors can jump
+(`Config.Jump`: 3.2 studs, landing noise 0.35, none while Down / hiding / held / as the Night Caller player), because
+Rounds had jumping off for everyone and the owner asked for jump animations (Astra-S's request); d_capture checks it.
+
+Full suite on a fresh build (LastBus_L.rbxl, 14152 instances, 12864 parts, 152 lights), one run each: **33/33 pass**
+(a_assets/a_assets2 "no script errors", layout "unreachable 0", every other test ">> OK"), including e_poses, e_world,
+f_crew, f_score, f_world, d_capture ("rescue while crawling, jump back"), d_lure "40/40 lured", a_perf.
+
+Not verified by eye or ear: the new animations, footsteps, cries and HUD on real PC / phone / controller. A playtest is
+the next step.

@@ -86,7 +86,8 @@ local ok,err=pcall(function()
  assert(not prompt.Parent,"rescue prompt kept")
  task.wait(.4)
  assert(hum.WalkSpeed>=12,"walk speed after rescue "..hum.WalkSpeed)
- table.insert(checks,"rescue while crawling")
+ assert(math.abs(hum.JumpHeight-Config.Jump.Height)<.01 and hum.JumpPower>0,"jump after rescue "..hum.JumpHeight)
+ table.insert(checks,"rescue while crawling, jump back")
  -- 4. Act and Cry attributes on the token.
  local tok=ai.token
  ai:act("Lunge",street,.3)

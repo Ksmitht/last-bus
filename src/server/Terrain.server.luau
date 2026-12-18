@@ -27,6 +27,7 @@ local function resolveMesh(name)
  local function asset(t)
   local uri=type(t)=="table" and rawget(t,name)
   if type(uri)=="string" and uri:match("^rbxassetid://[1-9]%d+$") then return uri end
+  return nil
  end
  local source=asset(ids)
  local mesh
@@ -52,7 +53,10 @@ local function resolveMesh(name)
  end
  if not mesh then return end
  mesh.Name=name
- mesh.Anchored=true mesh.CanCollide=false mesh.CanTouch=false mesh.CanQuery=false
+ mesh.Anchored=true
+ mesh.CanCollide=false
+ mesh.CanTouch=false
+ mesh.CanQuery=false
  mesh.Parent=art
 end
 for _,name in {"Thorax","Calvarium","Nasal","Flexor","Shank","Claw","Spruce1","Spruce2","GlenCottage","GlenGable","Foursquare","Mercantile"} do
@@ -63,7 +67,9 @@ for _,name in {"Thorax","Calvarium","Nasal","Flexor","Shank","Claw","Spruce1","S
  end)
 end
 local clouds=Instance.new("Clouds")
-clouds.Cover=.52 clouds.Density=.34 clouds.Color=Color3.fromRGB(165,183,203)
+clouds.Cover=.52
+clouds.Density=.34
+clouds.Color=Color3.fromRGB(165,183,203)
 clouds.Parent=terrain
 
 -- Bed the roads in the hillside without vegetation poking through paving.
@@ -105,11 +111,9 @@ local function column(x,z)
  if cut and d>9 then
   h=math.min(math.max(h,shoulder[(x-2)/4][(z-2)/4] or h),cut[(z-2)/4] or 1e4)
  end
- local mat=if d<1 then (detail>.19 and M.Sandstone or M.Mud)
-  elseif d<5 then M.Ground
+ local mat=if d<5 then M.Mud
   elseif h>34 and detail>-.09 then M.Rock
-  elseif detail<-.27 then M.Ground
-  elseif detail>.13 then M.LeafyGrass else M.Grass
+  elseif detail<-.27 then M.Mud else M.Grass
  -- Mesh extraction centres a partially occupied cell two studs above
  -- its lower plane. Compensate before quantising.
  return h-2,mat

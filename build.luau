@@ -80,6 +80,7 @@ local function maps(key)
  if ids[key.."Color"] and ids[key.."Normal"] and ids[key.."Roughness"] and ids.Dielectric then
   return {ColorMap=ids[key.."Color"],NormalMap=ids[key.."Normal"],RoughnessMap=ids[key.."Roughness"],MetalnessMap=ids.Dielectric}
  end
+ return nil
 end
 for name,info in {
  Asphalt={"Asphalt",13},Brick={"Brick",11},Concrete={"Concrete",15},Bark={"Wood",8},
@@ -125,11 +126,12 @@ end
 local function sign(p,str,c,face)
  local gui=make("SurfaceGui",p,"Lettering",{Face=E.NormalId[face or "Back"],CanvasSize=rb.Vector2.new(640,math.max(60,640*p.Size.Y/p.Size.X)),LightInfluence=.65,MaxDistance=85})
  make("TextLabel",gui,"Type",{BackgroundTransparency=1,Size=rb.UDim2.fromScale(.92,.87),Position=rb.UDim2.fromScale(.04,.065),TextScaled=true,Text=str,FontFace=rb.Font.fromEnum(E.Font.GothamBold),TextColor3=hex(c)})
+ return gui
 end
 local function prompt(p,action,name,hold,dist)
  return make("ProximityPrompt",p,"Use",{ObjectText=name,ActionText=action,MaxActivationDistance=dist or 9,HoldDuration=hold or 0,RequiresLineOfSight=false,KeyboardKeyCode=E.KeyCode.E,GamepadKeyCode=E.KeyCode.ButtonX})
 end
-local function zone(p,i) p:SetAttribute("Circuit",i) return p end
+local function zone(p,i) p:SetAttribute("Circuit",i); return p end
 local seed=1701
 local function rng(lo,hi)
  seed=seed*16807%2147483647
@@ -183,7 +185,8 @@ local function window(par,x,z,dir,site,shop,y)
  local save=base
  base*=cf(x,y or 0,z)*yaw(dir)
  local pane=part(glass,site,0,5.6,0,10,6.2,.16,"9ebdce","SmoothPlastic")
- pane.Transparency=.77 pane.Reflectance=.18
+ pane.Transparency=.77
+ pane.Reflectance=.18
  deco(par,"Meeting rail",0,shop and 7.1 or 5.64,.16,9.95,.18,.24,shop and steel or ivory,"Wood")
  deco(par,"Mullion",0,5.6,.15,.16,6.09,.22,shop and steel or ivory,"Wood")
  deco(par,"Drip cap",0,9,.26,11.19,.13,1.18,"8c8874","Metal",ang(.09,0,0))
@@ -203,10 +206,16 @@ local function electricity(parent,site,x,z,i,relay,y)
  y=y or 0
  local p=zone(part(parent,site,x,3.8+y,z,3.45,4.55,1.3,"3d4951","DiamondPlate"),i)
  local strip=deco(p,"Beacon",x,5.53+y,z+.71,2.9,.34,.16,amber,"Neon")
- make("PointLight",strip,"Glow",{Color=hex(amber),Range=8,Brightness=.72,Shadows=false})
+ make("PointLight",strip,"Glow",{Color=hex(amber),Range=13,Brightness=1.35,Shadows=false})
+ if not relay then
+  for _,side in {-1,1} do
+   deco(p,"Channel",x+side*1.22,y+.88,z-.33,.29,1.45,.46,steel,"Metal")
+  end
+  deco(p,"Conduit",x,y+8.9,z-.42,.19,5.82,.19,"767870","Metal")
+ end
  for j=-1,1 do deco(p,"Fuse",x+j*.8,4.1+y,z+.75,.48,1.54,.21,ivory,"Metal") end
  deco(p,"Band",x,4.03+y,z+.88,2.1,.45,.08,red,"Plastic")
- sign(deco(p,"Tag",x,2.4+y,z+.72,3.12,.7,.14,ink),"BG   /   0"..i,ivory)
+ sign(deco(p,"Tag",x,2.4+y,z+.72,3.12,.7,.14,ink),relay and "RELAY" or "FUSES",ivory).LightInfluence=.12
  prompt(p,relay and "Energize" or "Repair",site,relay and 3 or 2.1,8).Enabled=false
  return p
 end
@@ -246,7 +255,13 @@ local function tableTop(m,x,z,site,fy)
  box(m,"Top",x,3+fy,z,5.45,.35,4,oak)
  box(m,"Mug",x+1.6,3.56+fy,z-.8,.66,.83,.66,ivory,"CeramicTiles")
  box(m,"Newspaper",x-1.2,3.23+fy,z-.6,2,.08,2.9,ivory,"SmoothPlastic")
- surface(site,x+.6,3.45+fy,z+1.2)
+ -- Pickup frames lie on the tabletop. The key, battery and radio each
+ -- supply their own half-height when placed.
+ surface(site,x+.6,3.175+fy,z+1.2)
+ for j=0,3 do
+  box(m,"Newsprint",x-1.2,3.276+fy,z-1.56+j*.48,1.68,.012,j==0 and .28 or .1,ink,"SmoothPlastic")
+ end
+ deco(m,"Coffee",x+1.6,3.977+fy,z-.8,.025,.53,.53,"3c2721","SmoothPlastic",roll(pi/2),"Cylinder")
 end
 local function bed(m,x,z,col,fy,hideName)
  fy=fy or 0
@@ -354,12 +369,12 @@ local function ramp(m,x,z,w,rise,run,rot)
  -- Invisible walkable wedge under decorative steps (navmesh- and humanoid-friendly at any rise).
  local save=base
  base*=cf(x,0,z)*(rot or cf())
- local p=part(m,"Ramp",0,rise/2,0,w,rise,run,"6f5a48","WoodPlanks",nil,false,"Wedge")
+ local p=part(m,"Ramp",0,rise/2,0,w,rise,run,"79746c","Concrete",nil,false,"Wedge")
  p.Transparency=1
  local n=math.max(1,math.ceil(rise/.45))
  for k=1,n do
   local h=rise*k/n
-  deco(m,"Step",0,h-.12,run/2-(k-.5)*run/n,w,.24,run/n+.05,"8a6f55","WoodPlanks")
+  deco(m,"Step",0,h/2,(k-.5)*run/n-run/2,w,h,run/n+.01,"908b82","Concrete")
  end
  base=save
 end
@@ -419,17 +434,29 @@ local function shopInterior(m,j,col,site)
  box(m,"Countertop",-12,4,5,12.55,.4,3.8,ivory,"Marble")
  box(m,"Register",-9,4.85,5,2.75,1.33,1.8,ink,"Metal")
  box(m,"Screen",-9,5,5.97,2.17,.54,.11,"334443","Glass")
- surface(site,-14.5,4.45,5.6)
+ surface(site,-14.5,4.2,5.6)
+ for k=0,2 do
+  box(m,"Till slip",-11+k*.25,4.217+k*.025,5.7,.57,.024,1.26,ivory,"SmoothPlastic")
+ end
+ for _,side in {-1,1} do
+  box(m,"Drawer",-12+side*2.95,2.28,6.7,5.54,2.37,.17,oak)
+  box(m,"Pull",-12+side*2.95,3,6.86,1.54,.18,.22,amber,"Metal")
+ end
  shelf(m,-12.5,-18.7)
  wardrobe(m,-19.4,-18.3,yaw(pi),0,"4a4f55","Stock closet")
  if j==1 or j==6 then
   shelf(m,13,-5)
   seat(m,13,9,wood)
   if j==6 then
-   for a=-1,1 do deco(m,"Record",-13+a*3,7,2, .23,2.73,2.73,ink,"Metal",yaw(pi/2),"Cylinder") end
+   for a=-1,1 do
+    local x=-13+a*3
+    deco(m,"Sleeve",x,8.39,-17.96,2.92,2.92,.17,oak,"Wood")
+    deco(m,"Record",x,8.39,-17.81,.13,2.73,2.73,ink,"Metal",yaw(pi/2),"Cylinder")
+    deco(m,"Label",x,8.39,-17.73,.05,.88,.88,a==0 and mint or amber,"Plastic",yaw(pi/2),"Cylinder")
+   end
   end
  elseif j==2 then
-  for _,k in {-7,7} do tableTop(m,13,k,site) seat(m,13,k-4.35,"944f41") end
+  for _,k in {-7,7} do tableTop(m,13,k,site); seat(m,13,k-4.35,"944f41") end
   sign(box(m,"Menu",-13,9,-17.9,10,2.4,.42,ink),"COFFEE    •    PIE",ivory)
  elseif j==3 then
   for k=0,2 do seat(m,13,8-k*6,red) end
@@ -451,7 +478,7 @@ end
 local function shop(m,i,j,site,col)
  local mat="Brick"
  local lock=locks[site]
- part(m,"Floor",0,.06,0,44,.29,40,"756c60","Concrete")
+ part(m,"Floor",0,.06,0,44,.29,40,"756c60",j%2==0 and "Slate" or "WoodPlanks")
  for _,a in {-1,1} do
   for _,b in {-1,1} do
    local z=a*20
@@ -474,13 +501,14 @@ local function shop(m,i,j,site,col)
   part(m,"Side pier",a*22,6.1,0,1,12,10,col,mat)
   deco(m,"Foundation",a*22.55,.65,0,.27,1.28,40,"756f66","Concrete")
   if a==-1 then
-   sign(deco(m,"Back number",0,9.97,-20.73,9,1.46,.32,ink,"Metal"),site,ivory,"Front")
+   sign(deco(m,"Back number",0,11.18,-20.73,9,1.46,.32,ink,"Metal"),site,ivory,"Front")
   end
  end
  local bulb=deco(m,"Porch globe",4.7,7,20.86,.69,1.56,.71,amber,"Neon")
  lamp(bulb,amber,1.85,19,i)
  deco(m,"Cap",4.7,7.91,20.86,1,.32,1,ink,"Metal")
  local light=deco(m,"Pendant",0,10.3,0,2.52,.44,2.52,"ffe9ba","Neon")
+ beam(m,"Flex",V(0,10.4,0),V(0,12,0),.12,ink,"Metal")
  lamp(light,"ffce90",1.2,24,i)
  part(m,"Ceiling",0,12.21,0,46,.55,42,"c1b5a0","Wood")
  lamp(zone(deco(lights,"Ceiling light",0,10.82,0,4,.37,2,steel,"Metal"),i),"ffe5b0",2.6,34).Enabled=false
@@ -497,9 +525,9 @@ local function shop(m,i,j,site,col)
   sign(deco(m,"Now playing",0,19.36,19,21,4.3,1,red,"Metal"),"★  OPEN LATE  ★",ivory)
  end
  deco(m,"AC",9,18.84,-7,9,3.8,8,steel,"Metal")
- pumpkin(m,-5,.34,22.2,1.36)
- deco(m,"Front path",0,.09,33,7,.21,25,"908d86","Concrete")
- deco(m,"Back path",0,.07,-33,6,.17,26,"817b73","Concrete")
+ pumpkin(m,-5,.13,22.2,1.36)
+ part(m,"Front path",0,-.31,30,7,1,20,"908d86","Concrete")
+ part(m,"Back path",0,-.33,-30,6,1,20,"817b73","Concrete")
  shopInterior(m,j,col,site)
  electricity(boxes,site,8.2,-18.6,i,false):SetAttribute("Lot",base.Position)
  if j==2 or j==5 or j==6 then
@@ -554,8 +582,8 @@ local function house(m,i,j,site,col)
   if front then table.insert(holes.front,{c=fx,w=6.2,b=y0+lift,t=y0+lift+9}) end
   if back then table.insert(holes.back,{c=0,w=6.2,b=y0+lift,t=y0+lift+9}) end
   local win={b=wy+2.45,t=wy+8.8,w=10.1}
-  for _,c in windowsAlong(hw,front and fx) do table.insert(holes.front,{c=c,w=win.w,b=win.b,t=win.t}) window(m,c,hd,0,site,false,wy) end
-  for _,c in windowsAlong(hw,back and 0) do table.insert(holes.back,{c=c,w=win.w,b=win.b,t=win.t}) window(m,c,-hd,pi,site,false,wy) end
+  for _,c in windowsAlong(hw,front and fx) do table.insert(holes.front,{c=c,w=win.w,b=win.b,t=win.t}); window(m,c,hd,0,site,false,wy) end
+  for _,c in windowsAlong(hw,back and 0) do table.insert(holes.back,{c=c,w=win.w,b=win.b,t=win.t}); window(m,c,-hd,pi,site,false,wy) end
   for _,a in {-1,1} do
    for _,b in {-1,1} do
     table.insert(a==-1 and holes.left or holes.right,{c=b*hd/2,w=win.w,b=win.b,t=win.t})
@@ -576,6 +604,7 @@ local function house(m,i,j,site,col)
   deco(m,"Corner board",b*(hw+.55),top/2,hd+.55,.5,top,.5,trim,"Wood")
  end
  local light=deco(m,"Pendant",-hw/2,lift+10.3,hd/3,2.52,.44,2.52,"ffe9ba","Neon")
+ beam(m,"Flex",V(-hw/2,lift+10.4,hd/3),V(-hw/2,top1+.3,hd/3),.12,ink,"Metal")
  lamp(light,"ffce90",1.2,24,i)
  lamp(zone(deco(lights,"Ceiling light",0,lift+10.82,0,4,.37,2,steel,"Metal"),i),"ffe5b0",2.6,34).Enabled=false
  local fy=lift -- furniture offset (floor top minus .205)
@@ -605,7 +634,7 @@ local function house(m,i,j,site,col)
  if s.two then
   part(m,"Counter",hw-4.5,fl+1.85,-hd+1.8,6,3.7,2.6,oak,"WoodPlanks")
   box(m,"Counter top",hw-4.5,fl+3.8,-hd+1.8,6.4,.3,2.9,ivory,"Marble")
-  surface(site,hw-4,fl+4.15,-hd+2)
+  surface(site,hw-4,fl+3.95,-hd+2)
  else
   shelf(m,hw-9,1.3,fy)
   tableTop(m,hw-9,hd-9,site,fy)
@@ -613,7 +642,7 @@ local function house(m,i,j,site,col)
   box(m,"Butcher block",hw-7,fl+3.8,-6.5,10.5,.33,4,ivory,"Marble")
   box(m,"Radio",hw-5,fl+4.7,-6.5,2.6,1.66,1.2,ink,"Metal")
   box(m,"Dial",hw-5,fl+4.8,-5.87,1.96,.28,.08,amber,"Glass")
-  surface(site,hw-9.5,fl+4.2,-6.5)
+  surface(site,hw-9.5,fl+3.965,-6.5)
  end
  local cabinetY=fy
  if s.two then
@@ -625,9 +654,9 @@ local function house(m,i,j,site,col)
   stair.CastShadow=true
   for k=1,10 do
    local f=(k-.5)/10
-   deco(m,"Tread",hw-3.75,fl+rise*f+.1,z0-(z0-z1)*f,5.5,.22,1.2,"8c6a4f","WoodPlanks",ang(-math.atan(rise/(z0-z1)),0,0))
+   deco(m,"Tread",hw-3.75,fl+rise*f+.1,z0-(z0-z1)*f,5.5,.22,1.2,"8c6a4f","WoodPlanks",ang(math.atan(rise/(z0-z1)),0,0))
   end
-  deco(m,"Stringer",hw-6.55,fl+rise/2,(z0+z1)/2,.3,1,math.sqrt(rise^2+(z0-z1)^2),wood,"Wood",ang(-math.atan(rise/(z0-z1)),0,0))
+  deco(m,"Stringer",hw-6.55,fl+rise/2,(z0+z1)/2,.3,1,math.sqrt(rise^2+(z0-z1)^2),wood,"Wood",ang(math.atan(rise/(z0-z1)),0,0))
   local hx=hw-7
   part(m,"Upper floor",(-hw+hx)/2,uy-.15,0,hx+hw,.3,d,"8a6a50","WoodPlanks")
   part(m,"Upper floor",(hx+hw)/2,uy-.15,(-hd+z1)/2,hw-hx,.3,z1+hd,"8a6a50","WoodPlanks")
@@ -642,18 +671,19 @@ local function house(m,i,j,site,col)
   tableTop(m,-2,hd-10,site,uf)
   part(m,"Ceiling",0,top+.275,0,w+2,.55,d+2,"c1b5a0","Wood")
   local up=deco(m,"Pendant",-hw/2,uy+9.8,0,2.2,.4,2.2,"ffe9ba","Neon")
+  beam(m,"Flex",V(-hw/2,uy+9.8,0),V(-hw/2,top+.3,0),.12,ink,"Metal")
   lamp(up,"ffce90",2.1,28,i)
   if s.upper then cabinetY=uf end
  else
   part(m,"Ceiling",0,top+.275,0,w+2,.55,d+2,"c1b5a0","Wood")
  end
- local box0=electricity(boxes,site,s.upper and 0 or 8.2,-hd+1.4,i,false,cabinetY)
+ local box0=electricity(boxes,site,s.upper and 0 or 7,-hd+1.4,i,false,cabinetY)
  box0:SetAttribute("Lot",base.Position)
  roof(m,s.roof,w,d,top+.55,col,mat,roofc,trim,s.steep)
  -- Porch, steps and back landing.
  local deckTop=lift+.25
  local function deck(x,z,dw,dd)
-  part(m,"Porch",x,deckTop-(lift+.4)/2,z,dw,lift+.4,dd,wood,"WoodPlanks")
+  part(m,"Porch",x,deckTop-(lift+.9)/2,z,dw,lift+.9,dd,"88847e","Concrete")
  end
  local frontEdge=hd
  if s.porch=="deck" or s.porch=="wrap" then
@@ -663,7 +693,12 @@ local function house(m,i,j,site,col)
   if s.porch=="wrap" then deck((site=="15 Juniper" and -1 or 1)*(hw+4.5),0,9,d) end
   for _,a in {-1,1} do part(m,"Post",dx+a*(dw/2-.6),lift+5.2,hd+8.4,.6,9.7,.6,trim,"Wood") end
   deco(m,"Shelter",dx,lift+10.3,hd+4.6,dw+1,.6,10,roofc,"Slate",ang(.14,0,0))
-  deco(m,"Rail",dx,lift+3,hd+8.6,dw,.25,.3,trim,"Wood")
+  for _,side in {-1,1} do
+   local finish=dx+side*(dw/2-.6)
+   local start=fx+side*3.5
+   deco(m,"Rail",(start+finish)/2,lift+3,hd+8.4,math.abs(finish-start),.25,.3,trim,"Wood")
+   deco(m,"Newel",start,lift+1.75,hd+8.4,.47,3,.47,trim,"Wood")
+  end
   frontEdge=hd+9
  elseif s.porch=="stoop" then
   deck(fx,hd+2.75,9,5.5)
@@ -674,17 +709,21 @@ local function house(m,i,j,site,col)
   local run=(deckTop)*3.6
   ramp(m,fx,frontEdge+run/2,6,deckTop,run,yaw(pi))
   frontEdge+=run
-  part(m,"Landing",0,deckTop-(lift+.4)/2,-hd-2,8,lift+.4,4,wood,"WoodPlanks")
+  part(m,"Landing",0,deckTop-(lift+.9)/2,-hd-2,8,lift+.9,4,"88847e","Concrete")
   ramp(m,0,-hd-4-run/2,6,deckTop,run)
  end
  local bulb=deco(m,"Porch globe",fx+4.7,lift+7,hd+.86,.69,1.56,.71,amber,"Neon")
  lamp(bulb,amber,1.85,19,i)
  deco(m,"Cap",fx+4.7,lift+7.91,hd+.86,1,.32,1,ink,"Metal")
- sign(deco(m,"Address",fx,lift+10.4,hd+.75,7,1.4,.3,wood,"Wood"),site,ivory)
- pumpkin(m,fx-5,s.porch~="none" and deckTop or .1,hd+2.2,1.36)
- pumpkin(m,fx-6.9,s.porch~="none" and deckTop or .1,hd+3.1,.82)
- deco(m,"Front path",fx,.09,(frontEdge+45.5)/2,6,.21,45.5-frontEdge,"908d86","Concrete")
- deco(m,"Back path",0,.07,-33,6,.17,26,"817b73","Concrete")
+ local edge=frontEdge>hd and (s.porch=="stoop" and 4.9 or 9.65) or .75
+ sign(deco(m,"Address",fx,lift+(edge>.8 and 9.12 or 11.24),hd+edge,7,1.25,.3,wood,"Wood"),site,ivory)
+ local narrow=s.porch=="stoop" or s.porch=="none"
+ local topY=s.porch=="none" and .19 or deckTop
+ pumpkin(m,fx-(narrow and 3.35 or 5),topY,hd+2.2,narrow and .88 or 1.36)
+ pumpkin(m,fx-(narrow and 3.53 or 6.9),topY,hd+(narrow and 3.84 or 3.1),.74)
+ part(m,"Front path",fx,-.31,(frontEdge+40)/2,6,1,40-frontEdge,"908d86","Concrete")
+ local backEdge=hd+(lift>0 and 4+deckTop*3.6 or 0)
+ part(m,"Back path",0,-.33,-(backEdge+40)/2,6,1,40-backEdge,"817b73","Concrete")
  -- Front fence with a gate gap on the path.
  local fz=hd+16
  fenceRun(m,-hw-3,fx-4,fz,s.fence)
@@ -695,7 +734,7 @@ local function house(m,i,j,site,col)
  elseif s.yard=="swing" then swingSet(m,side*(hw-6),-hd-8)
  elseif s.yard=="car" then
   local drive=hw+(i==2 and 4.7 or 6)
-  deco(m,"Driveway",drive,.08,hd+10,8.2,.16,24,"5d5d60","Concrete")
+  part(m,"Driveway",drive,-.42,hd+10,8.2,1,24,"5d5d60","Concrete")
   local c=base*cf(drive,0,hd+8)
   car(c.Position.X,c.Position.Z,(i==3 and pi or 0),choose({red,"38516b","c39b57","a8aaa0"}))
  elseif s.yard=="garden" then
@@ -755,6 +794,18 @@ for i,row in sites do
   local s=houseSpecs[site]
   local hw=s and s.w/2 or 22
   local hd=s and s.d/2 or 20
+  -- Emergency placards stay legible without district power. Put one at
+  -- each entrance so an upstairs cabinet isn't a dead end from the alley.
+  for _,side in {-1,1} do
+   local x=side==1 and (s and s.fx or 0) or 0
+   local overhang=side==1 and s and s.porch~="none"
+   local y=(s and s.lift or 0)+(overhang and 8.02 or 9.68)
+   local edge=overhang and (s.porch=="stoop" and 4.9 or 9.65) or .81
+   local plate=deco(m,"Fuse guide",x,y,side*(hd+edge),5.7,.92,.18,ink,"Metal")
+   if not overhang then deco(m,"Mount",x,y,side*(hd+.6),4.8,.68,.25,steel,"Metal") end
+   local msg=s and s.upper and "FUSES   /   UPSTAIRS" or "FUSES   /   REAR"
+   sign(plate,msg,amber,side==1 and "Back" or "Front").LightInfluence=.04
+  end
   part(m,"Foundation",0,-1.1,0,hw*2+.36,2.18,hd*2+.36,"68645b","Concrete")
   shell(m,s,hw,hd)
   -- Rain stains around trim, chips exposing old layers at the foot of each facade.
@@ -777,7 +828,8 @@ local marks,nav=persistent("Marks"),persistent("Nav")
 local function marker(parent,name,pos)
  local p=deco(parent,name,0,0,0,.4,.4,.4,ink)
  p.CFrame=cf(pos)
- p.CastShadow=false p.Transparency=1
+ p.CastShadow=false
+ p.Transparency=1
  return p
 end
 local stop=Land.point(-50,234)
@@ -837,7 +889,7 @@ local function road(line,width,offset,cross)
    base=C.lookAt((a+b)*.5,b)
    local y=.086+offset+.006*(sequence%2)
    local h=bridge and .76 or 1.76
-   local lane=part(streets,bridge and "Bridge" or "Blacktop",0,y-h/2,0,width,h,length+1.2,"343a3c","Asphalt")
+   local lane=part(streets,bridge and "Bridge" or "Blacktop",0,y-h/2,0,width,h,length+1.2,bridge and "505960" or "343a3c",bridge and "Metal" or "Asphalt")
    lane.Reflectance=.19
    table.insert(paving,lane)
    for _,s in {-1,1} do
@@ -852,7 +904,7 @@ local function road(line,width,offset,cross)
      deco(streets,"Plate girder",x,y-.88,0,.69,1.46,length,"523f35","CorrodedMetal")
      for n=-2,2 do deco(streets,"Stanchion",x,1.77,n*10,.38,2.65,.42,steel,"Metal") end
      for _,z in {-18,18} do
-      part(streets,"Abutment",x*s*.67,-2.84,z,5.3,5.72,3.2,"665f53","Rock")
+      part(streets,"Abutment",x*.67,-2.84,z,5.3,5.72,3.2,"665f53","Rock")
      end
      for _,e in {1.57,2.86} do deco(streets,"Guard rail",x,e,0,.32,.26,length-1,steel,"Metal") end
     end
@@ -864,7 +916,9 @@ local function road(line,width,offset,cross)
     end
     local x=choose({-1,1})*rng(width*.15,width*.34)
     local puddle=deco(streets,"Standing water",x,y+.012,z,rng(1.6,4.8),.055,rng(3.7,8),"22313a","SmoothPlastic",yaw(rng(-.5,.5)),"Ball")
-    puddle.Reflectance=.39 puddle.Transparency=.17 puddle:AddTag("Puddle")
+    puddle.Reflectance=.39
+    puddle.Transparency=.17
+    puddle:AddTag("Puddle")
    end
    a=b
   end
@@ -889,7 +943,7 @@ for _,u in {-144,-80,80,144} do
    end
   end
   base=cf(x,Land.grade(x,z)-.035,z)
-  deco(streets,"Cinder path",0,0,0,3.2,.1,77,"524c42","Ground")
+  part(streets,"Cinder path",0,-.39,0,3.2,1,77,"60584c","Pebble")
  end
 end
 for _,z in zs do
@@ -942,10 +996,13 @@ local function tree(x,z,s,evergreen,distant)
   beam(m,"Snag",V(0,11*s,0),V(-1,18,1)*s,.63*s,"3b312a")
  end
 end
+local wayColor={"ffac58","7ae0cf","b6a2ff"}
 local function streetlight(x,z,a,i)
  base=ground(x,z)*yaw(a)
  part(streets,"Post",0,8,0,.49,16,.49,ink,"Metal")
  deco(streets,"Pedestal",0,1.46,0,1.14,2.92,1.14,steel,"Metal")
+ -- Count the reflective bands even when the district is dark.
+ for k=1,i do deco(streets,"Route band",0,4.6+k*.42,0,.57,.21,.57,wayColor[i],"Neon") end
  beam(streets,"Bracket",V(0,13,0),V(0,16,4),.42,ink,"Metal")
  deco(streets,"Arm",0,16,3,.48,.49,6.5,ink,"Metal")
  deco(streets,"Hood",0,15.87,6,2.2,.76,3.9,steel,"Metal")
@@ -970,13 +1027,13 @@ for i,z in zs do
    part(streets,"Letterbox",6,1.8,37,.43,3.6,.43,wood,"Wood")
    deco(streets,"Mail",6,4,37,1.46,1.32,2.52,ink,"Metal")
    deco(streets,"Flag",6.81,4.6,37.5,.16,1.19,.58,red,"Metal")
-   table.insert(outdoors,base*cf(6,4.85,37))
+   table.insert(outdoors,base*cf(6,4.66,37))
    fence(x+Land.shift(z)-15,z+(i==3 and 34 or -34),18,0)
   else
-   deco(streets,"Paving",0,.055,33,50,.145,22,"817f79","Concrete")
+   part(streets,"Paving",0,-.37,30.5,50,1,19,"817f79","Concrete")
    part(streets,"Bench",12,1.19,37,9,2.23,2.44,wood,"WoodPlanks")
    deco(streets,"Seat back",12,3.1,36,9,2,.52,wood,"Wood")
-   table.insert(outdoors,base*cf(10,2.55,37))
+   table.insert(outdoors,base*cf(10,2.305,37))
    part(streets,"Bin",-12,1.9,37,2.64,3.8,2.64,"314445","DiamondPlate")
   end
   for _,s in {-1,1} do
@@ -1008,7 +1065,8 @@ for i,line in rows do
   deco(streets,"Street post",-15,5,-15,.3,10,.3,steel,"Metal")
   local name=({"NORTH RIDGE","MARKET ST","JUNIPER RD","WILLOW ST"})[i]
   local blade=deco(streets,"Street blade",-15,9.2,-15,8.5,1.69,.32,"26403b","Metal")
-  sign(blade,name,ivory) sign(blade,name,ivory,"Front")
+  sign(blade,name,ivory)
+  sign(blade,name,ivory,"Front")
  end
 end
 local boundary=Land.outline
@@ -1019,7 +1077,8 @@ for i,a in boundary do
  local edge=cf((a+b)*.5)*yaw(math.atan2(v.X,v.Z))
  base=edge
  local limit=part(woods,"Perimeter",0,58,0,2,155,len+4,ink)
- limit.Transparency=1 limit.CastShadow=false
+ limit.Transparency=1
+ limit.CastShadow=false
  local cuts=math.ceil(len/14)
  for j=1,cuts do
   local z=len*((j-.5)/cuts-.5)
@@ -1095,7 +1154,11 @@ local function missing(x,z,a,id)
  local function stamp(x0,y0,w,h,col,str)
   local o=make(str and "TextLabel" or "Frame",poster,"Ink",{Position=rb.UDim2.fromOffset(x0,y0),Size=rb.UDim2.fromOffset(w,h),BorderSizePixel=0,BackgroundColor3=hex(col)})
   if str then
-   o.Text=str o.TextColor3=hex(col) o.TextScaled=true o.BackgroundTransparency=1 o.FontFace=rb.Font.fromEnum(E.Font.GothamBold)
+   o.Text=str
+   o.TextColor3=hex(col)
+   o.TextScaled=true
+   o.BackgroundTransparency=1
+   o.FontFace=rb.Font.fromEnum(E.Font.GothamBold)
   end
   return o
  end
@@ -1105,7 +1168,9 @@ local function missing(x,z,a,id)
  local function oval(x0,y0,w,h)
   make("UICorner",stamp(x0,y0,w,h,"343331"),"Round",{CornerRadius=rb.UDim.new(.5,0)})
  end
- oval(88,86,64,85) oval(64,161,112,57) stamp(104,145,32,43,"343331")
+ oval(88,86,64,85)
+ oval(64,161,112,57)
+ stamp(104,145,32,43,"343331")
  stamp(6,224,228,34,"332e2b",({"EVAN COLE","IDA MARSH","SAM PYKE"})[id])
  stamp(11,267,218,2,"332e2b")
  stamp(12,277,216,18,"453f32","LAST SEEN   /   ROUTE 07")
@@ -1137,13 +1202,52 @@ for _,p in {{-49,-312,-.53},{344,24,-1.29}} do
 end
 -- Substations and district silhouettes
 local masts=persistent("Masts")
+-- Keep the loose supplies on low service cases on the uneven riverbank.
+local function serviceCase(x,z)
+ deco(streets,"Service case",x,-.22,z,1.84,1.24,1.47,"424d4c","Metal")
+ deco(streets,"Case lid",x,.45,z,1.9,.1,1.51,"7d805e","Metal")
+ deco(streets,"Clasp",x,.28,z+.76,.27,.36,.07,amber,"Metal")
+ return base*cf(x,.5,z)
+end
 for i,z in zs do
- local x=({-46,32,-37})[i]
- base=cf(Land.point(x,z+({-32,-40,-43})[i]))*yaw(pi)
+ local x=({-31,29,-31})[i]
+ base=cf(Land.point(x,z+({-37,-40,-40})[i]))*yaw(pi)
  local name=({"Market","Juniper","Willow"})[i]
  part(masts,"Relay plinth",0,3.92,0,10,7.82,4.2,steel,"DiamondPlate")
- table.insert(outdoors,base*cf(3.6,.5,3.2))
- sign(deco(masts,"Relay sign",0,8.75,0,13,2.1,4.33,ink),string.upper(name).."   /   0"..i,amber)
+ table.insert(outdoors,i==1 and serviceCase(3.6,3.2) or base*cf(3.6,.5,3.2))
+ local board=deco(masts,"Relay sign",0,8.75,0,13,2.1,4.33,ink)
+ for _,face in {"Back","Front"} do
+  sign(board,string.upper(name).."   /   0"..i,wayColor[i],face).LightInfluence=.08
+ end
+ -- A marquee star, a radio aerial and a water tank above the roofline.
+ -- The separate red/green status beacons still belong to the circuit.
+ local hue=wayColor[i]
+ deco(masts,"Crossbeam",0,24,0,10,.5,1,steel,"Metal")
+ if i==1 then
+  for k=0,9 do
+   local function point(n)
+    local r=n%2==0 and 7 or 3.16
+    return V(r*math.sin(n*pi/5),30+r*math.cos(n*pi/5),0)
+   end
+   beam(masts,"Market star",point(k),point(k+1),.58,hue,"Neon")
+  end
+ elseif i==2 then
+  for _,s in {-1,1} do
+   beam(masts,"Aerial",V(4*s,24,0),V(0,39,0),.41,steel,"Metal")
+   for j=1,3 do
+    local r=j*1.4
+    for n=-3,2 do
+     local function point(k) return V(s*(2+r*math.cos(k*.31)),33+r*math.sin(k*.31),0) end
+     beam(masts,"Radio wave",point(n),point(n+1),.32,hue,"Neon")
+    end
+   end
+  end
+ else
+  deco(masts,"Cistern",0,29,0,9.6,11,11,"564e4d","Metal",roll(pi/2),"Cylinder")
+  for _,y in {25,32} do deco(masts,"Tank stripe",0,y,0,.48,11.3,11.3,hue,"Neon",roll(pi/2),"Cylinder") end
+  for k=0,3 do deco(masts,"Cistern cap",0,34+k*.72,0,.78,13-k*3,13-k*3,steel,"Metal",roll(pi/2),"Cylinder") end
+ end
+ lamp(deco(masts,"District light",0,24.5,0,.83,1.42,1.25,hue,"Neon"),hue,1.5,19)
  electricity(relays,name,0,2.78,i,true)
  for _,s in {-1,1} do
   part(masts,"Mast",s*4,13,0,.58,26,.58,steel,"Metal")
@@ -1154,7 +1258,7 @@ for i,z in zs do
 end
 base=cf(Land.point(242,-145))
 part(streets,"Clock tower",0,20,0,21,40,21,"754638","Brick")
-table.insert(outdoors,base*cf(-11.6,.5,4))
+table.insert(outdoors,serviceCase(-11.6,4))
 for k=0,3 do
  base=cf(Land.point(242,-145))*yaw(k*pi/2)
  lamp(deco(streets,"Clock",0,32,10.72,.66,12,12,"ffc774","Neon",yaw(pi/2),"Cylinder"),amber,1.1,13,1)
@@ -1174,7 +1278,7 @@ base=cf(Land.point(242,141))
 deco(streets,"Water tank",0,40,0,18,27,27,"92705b","Metal",roll(pi/2),"Cylinder")
 for k=0,2 do deco(streets,"Tank band",0,32+8*k,0,1.3,28,28,steel,"Metal",roll(pi/2),"Cylinder") end
 sign(deco(streets,"Town",0,40,13,19,4,.7,ink),"BRIAR GLEN",ivory)
-local tankSpot=base*cf(-10,.5,-10)
+local tankSpot=serviceCase(-10,-10)
 for k=1,3 do for j=-3,3 do
  base=cf(Land.point(-230-8*k,j*10))
  part(streets,"Memorial",0,2,0,3.9,4,1.34,"827f79","Slate")
@@ -1184,7 +1288,7 @@ end end
 base=cf(Land.point(-247,46))
 local yard=make("Model",streets,"Groundskeeper")
 shed(yard,0,0,yaw(pi))
-local cemeterySpot=base*cf(0,.5,5.5)
+local cemeterySpot=serviceCase(0,5.5)
 base=cf()
 
 -- Southbound bus with boarding point facing the approaching players.
@@ -1253,11 +1357,13 @@ for id,homes in keyHomes do
   local c=surfaces[site] and surfaces[site][1]
   assert(c and not locks[site],"key spot "..site)
   if first then
-   local k=pickup(keysF,id.." key",c*cf(0,.05,0),V(1.3,.2,.45),"e2bb63","Neon","Take key",id.." key")
+   local k=pickup(keysF,id.." key",c*cf(0,.1,0),V(1.3,.2,.45),"e2bb63","Neon","Take key",id.." key")
+   local beacon=make("Attachment",k,"Beacon",{Position=V(0,.48,0)})
+   make("PointLight",beacon,"Glow",{Color=hex("ffbf62"),Range=10,Brightness=1.72,Shadows=false})
    k:SetAttribute("KeyId",id)
    first=false
   else
-   make("Part",keySpotsF,id.." spot",{Anchored=true,CanCollide=false,CanQuery=false,CanTouch=false,Transparency=1,Size=V(1,.2,1),CFrame=c*cf(0,.05,0)}):SetAttribute("KeyId",id)
+   make("Part",keySpotsF,id.." spot",{Anchored=true,CanCollide=false,CanQuery=false,CanTouch=false,Transparency=1,Size=V(1,.2,1),CFrame=c*cf(0,.1,0)}):SetAttribute("KeyId",id)
   end
  end
 end
@@ -1265,17 +1371,16 @@ end
 local pool={}
 for _,site in {"FABLE BOOKS","MOTH CAFE","VINYL 45","13 Juniper","15 Juniper","21 Juniper","4 Willow","8 Willow"} do
  local list=surfaces[site]
- table.insert(pool,list[#list])
+ table.insert(pool,list[#list]*(#list==1 and cf(1.8,0,0) or cf()))
 end
 for _,k in {2,9,16,19,22} do table.insert(pool,outdoors[k]) end
 table.insert(pool,tankSpot)
 for k=1,math.min(14,#pool) do
- local b=pickup(batteriesF,"Battery",pool[k]*cf(0,.45,0),V(1.5,.6,.6),"e7c84a","Neon","Take battery","Battery","Cylinder")
- b.CFrame=pool[k]*cf(0,.4,0)*roll(pi/2)
+ pickup(batteriesF,"Battery",pool[k]*cf(0,.75,0)*roll(pi/2),V(1.5,.6,.6),"e7c84a","Neon","Take battery","Battery","Cylinder")
 end
 -- Walkie-talkies: four, one per area of town.
 for _,c in {surfaces["NIGHT OWL"][1]*cf(1.6,0,0),surfaces["11 Juniper"][#surfaces["11 Juniper"]],surfaces["10 Willow"][#surfaces["10 Willow"]],cemeterySpot} do
- pickup(walkiesF,"Walkie-talkie",c*cf(0,.8,0),V(.7,1.5,.4),"3d5a46","Neon","Take walkie","Walkie-talkie")
+ pickup(walkiesF,"Walkie-talkie",c*cf(0,.75,0),V(.7,1.5,.4),"3d5a46","Neon","Take walkie","Walkie-talkie")
 end
 
 make("SpawnLocation",world,"Arrival",{Anchored=true,Size=V(6,1,6),CFrame=cf(spawnAt+V(0,-.46,7)),Transparency=1,CanCollide=false,Duration=0,Neutral=true})

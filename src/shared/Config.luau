@@ -53,6 +53,9 @@ local Config = {
 	-- First catch: you collapse and crawl at Crawl.Speed until a teammate helps you up within Rescue.Window s
 	-- (Rescue.Solo s alone), then you are safe for Rescue.Immunity s.
 	Crawl = { Speed = 2.5 },
+	-- Standing survivors can hop Jump.Height studs (low obstacles, never onto ledges he can't reach); landing after
+	-- more than a moment in the air makes Jump.Noise. No jumping while down, hiding, held or as the Night Caller player.
+	Jump = { Height = 3.2, Noise = 0.35 },
 	Rescue = { Window = 50, Solo = 5, Immunity = 16 }, -- [35, 5, 12]
 	-- Final catch: the body is dragged Taken.Distance studs into the fog over Taken.Duration s (after a Taken.Hold s grab).
 	Taken = { Duration = 4.2, Distance = 18, Hold = 0.9 },

@@ -221,9 +221,10 @@ local ok,err=pcall(function()
  crew[p].safe=0
  place(ground(P))
  root.Anchored=true
- ai.token.CFrame=CFrame.new(ground(Q))
  ai.points=nil
  ai:hunt(now(),p,30)
+ -- hunt() starts him at a random unseen spot; put him back at the foot of the slope so the chase is uphill.
+ ai.token.CFrame=CFrame.new(ground(Q))
  local t=now()+14
  repeat task.wait(.15) until crew[p].status=="Down" or now()>t
  assert(crew[p].status=="Down",("slope chase failed: %.0f studs up, AI %s at %s, player %s"):format(rise,tostring(ai.state),tostring(ai.token.Position),tostring(P)))
