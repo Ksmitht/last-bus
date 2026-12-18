@@ -117,6 +117,8 @@ local function play(shot)
  local shade=frame(gui,"Shutter",0,0,1,1,black)
  local title=label(gui,"Town","B R I A R   G L E N",.12,.38,.76,.091,Enum.Font.GothamBold,paper)
  local time=label(gui,"Time","11:52 PM",.26,.51,.48,.042,Enum.Font.RobotoMono,amber)
+ -- The night in one line, so the first thing a new player reads is what to do.
+ local goal=label(gui,"Objective","Get the lights back on in all three districts. Then catch the last bus out.",.16,.575,.68,.034,Enum.Font.GothamMedium,paper)
  local action=input.TouchEnabled and "TOUCH AND HOLD" or input.GamepadEnabled and "HOLD A" or "HOLD SPACE"
  local hint=label(gui,"Skip",action.."   /   SKIP",.26,.922,.48,.031,Enum.Font.GothamMedium,paper)
  hint.TextTransparency=.17
@@ -167,6 +169,7 @@ local function play(shot)
   shade.BackgroundTransparency=ease(t/.78)*(1-ease((t-6.35)/1.75))
   title.TextTransparency=1-ease((t-6.2)/1.1)*ease((stop-now)/.62)
   time.TextTransparency=1-ease((t-6.65)/.95)*ease((stop-now)/.62)
+  goal.TextTransparency=1-ease((t-7.1)/.9)*ease((stop-now)/.62)
   run.PreRender:Wait()
  end
  return false

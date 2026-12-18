@@ -50,7 +50,13 @@ local function reset(p)
  for k,v in {Ready=false,Vote="",DiffVote="",Hiding=false,Noise=0,LightOn=false,Battery=Config.Battery.Max,Keys="",Walkie=false,Role="Survivor",Revealed=false,BlackoutAt=0,CallAt=0,Wading=false} do
   p:SetAttribute(k,v)
  end
- for _,k in {"DownAt","StoodAt","TakenAt","TakenFrom","TakenTo","TakenStart","Deadline"} do p:SetAttribute(k,nil) end
+ for _,k in {"DownAt","StoodAt","TakenAt","TakenFrom","TakenTo","TakenStart","Deadline","NightSummary"} do p:SetAttribute(k,nil) end
+end
+-- Night summary counters (Results screen): fuse boxes, relays, rescues, keys, times caught, takes (Night Caller).
+local nightStart=0
+local function stat(p,k)
+ local e=crew[p]
+ if e and e.stats then e.stats[k]=(e.stats[k] or 0)+1 end
 end
 -- The Night Caller player sees the night in third person (his own long-armed body); everyone else stays first person.
 local StarterPlayer=game:GetService("StarterPlayer")
@@ -368,6 +374,7 @@ for _,p in town.Cabinets:GetChildren() do
   if not canUse(player,p) or p:GetAttribute("Mode")~="Ready" then return end
   indicator(p,"Done")
   noise(player,.5)
+  stat(player,"boxes")
   local i=p:GetAttribute("Circuit")
   local key=circuits[i]
   local done=night:GetAttribute(key)+1
@@ -425,6 +432,7 @@ for _,p in town.Relays:GetChildren() do
   local i=p:GetAttribute("Circuit")
   indicator(p,"Done")
   noise(player,.7)
+  stat(player,"relays")
   illuminate(i,true)
   local n=night:GetAttribute("Power")+1
   night:SetAttribute("Power",n)
@@ -469,6 +477,7 @@ for _,part in keys:GetChildren() do
  listen(part.Use,function(p)
   if not canUse(p,part) or part:GetAttribute("Taken") then return end
   crew[p].keys[part:GetAttribute("KeyId")]=true
+  stat(p,"keys")
   keysOf(p)
   available(part,false)
   noise(p,.15)
@@ -579,6 +588,7 @@ local function status(p,mode)
  if mode~="Down" and e.rescue then e.rescue:Destroy() e.rescue=nil end
  e.status=mode
  p:SetAttribute("Status",mode)
+ if (mode=="Out" or mode=="Escaped" or mode=="Taken") and not e.endAt then e.endAt=now() end
  e.running=false
  -- Taken (being dragged into the fog) already counts as lost: light off, keys go back. Out/Escaped remove the body.
  if mode=="Out" or mode=="Escaped" or mode=="Taken" then
@@ -730,6 +740,19 @@ local function catch(p,from)
  if not playRoot(p) then return nil end
  local e=crew[p]
  if now()<e.safe or e.role=="Keeper" then return nil end
+ -- How it happened, for the Results tip.
+ do
+  local pos=e.root.Position
+  local alone=true
+  for o,f in crew do
+   local q=o~=p and f.role~="Keeper" and f.status=="Playing" and playRoot(o)
+   if q and (q.Position-pos).Magnitude<45 then alone=false break end
+  end
+  e.lastCatch={hiding=e.hiding~=nil,running=e.running and e.root.AssemblyLinearVelocity.Magnitude>2,light=p:GetAttribute("LightOn")==true,
+   alone=alone,wet=wading(pos)>((Config.Wade or {}).Depth or .6)}
+  stat(p,"caught")
+  if keeperPlayer then stat(keeperPlayer,"takes") end
+ end
  if e.hiding then unhide(p) end
  local position=e.root.Position
  local final=e.used
@@ -773,6 +796,7 @@ local function catch(p,from)
   if crew[p]==e and e.status=="Down" and r and not o.hiding and o.role~="Keeper" and (r.Position-e.root.Position).Magnitude<10 and clear(r.Position,e.root.Position) then
    stand(p)
    Progress.add(other,"TotalRescues")
+   stat(other,"rescues")
   end
  end)
  send(p.DisplayName.." is down  •  Help them up")
@@ -1013,6 +1037,38 @@ local function pickModifier()
  if math.random()<(Config.ModifierChance or .5) then return Config.Modifiers[math.random(#Config.Modifiers)] end
  return ""
 end
+-- Results screen: what you did tonight and one tip for next time (player attr NightSummary, JSON).
+local Http=game:GetService("HttpService")
+local function nightTip(e,outcome)
+ local s,c=e.stats or {},e.lastCatch
+ if e.role=="Keeper" then
+  return (s.takes or 0)==0 and "Blackout shows everyone near you. Use it, then strike from the dark." or "Call throws a voice. Use it to pull them out of hiding."
+ end
+ if outcome=="Escaped" then
+  if (s.caught or 0)>0 then return "You made it. Hide sooner when the heartbeat rises." end
+  return "Clean escape. Try Nightmare for a real scare."
+ end
+ if c then
+  if c.bled then return "Down? Crawl toward your team. They have "..((Config.Rescue or {}).Window or 50).." s to help you up." end
+  if c.hiding then return "He saw you hide. Break his line of sight first, then hide." end
+  if c.running then return "Sprinting is loud. Walk when he's near." end
+  if c.wet then return "The river is slow and loud. Cross at the bridges when he's close." end
+  if c.light then return "Your light gives you away. Switch it off when he's close." end
+  if c.alone then return "Stick together: a teammate can help you up when you're down." end
+ end
+ local power=night:GetAttribute("Power") or 0
+ if power>=3 then return "With all three districts lit, run straight for the bus." end
+ if (s.boxes or 0)==0 then return "Follow the gold marker: it always points to the next fuse box." end
+ return "Split up to fix fuse boxes faster, then meet at the relay."
+end
+local function publishSummary(p,e)
+ local outcome=e.status=="Escaped" and "Escaped" or (e.status=="Taken" or p:GetAttribute("TakenAt")) and "Taken" or "Missed"
+ local s=e.stats or {}
+ local data={role=e.role,outcome=outcome,boxes=s.boxes or 0,relays=s.relays or 0,rescues=s.rescues or 0,keys=s.keys or 0,
+  caught=s.caught or 0,takes=s.takes or 0,survived=math.max(0,math.floor((e.endAt or now())-nightStart)),tip=nightTip(e,outcome)}
+ local ok,text=pcall(function() return Http:JSONEncode(data) end)
+ if ok then p:SetAttribute("NightSummary",text) end
+end
 local function begin()
  terrainReady(60)
  generation+=1
@@ -1052,7 +1108,8 @@ local function begin()
   table.insert(waiting,p)
   local role=k==chosen and "Keeper" or "Survivor"
   if role=="Keeper" then keeperPlayer=p end
-  crew[p]={status="Loading",used=false,safe=0,energy=100,running=false,noise=0,battery=startCharge,keys={},role=role}
+  crew[p]={status="Loading",used=false,safe=0,energy=100,running=false,noise=0,battery=startCharge,keys={},role=role,
+   stats={boxes=0,relays=0,rescues=0,keys=0,caught=0,takes=0}}
   reset(p)
   p:SetAttribute("Battery",math.floor(startCharge*10)/10)
   p:SetAttribute("Role",role)
@@ -1080,6 +1137,7 @@ local function begin()
  end
  active=true
  phase("Night",Config.Round)
+ nightStart=now()
  local roster={}
  for p in crew do table.insert(roster,p) end
  Analytics.roundStart(roster,{Mode=mode,Difficulty=difficulty,Modifier=modifier,Players=n})
@@ -1152,6 +1210,7 @@ local function begin()
      -- Nobody came: alone you get back up; otherwise the mist takes you.
      if n==1 then stand(p) free+=1
      elseif e.root and e.root.Parent then
+      if e.lastCatch then e.lastCatch.bled=true end
       Analytics.finish(p,"Out",{District=night:GetAttribute("Power") or 0})
       take(p,e,e.root.Position,false)
       send(p.DisplayName.." was taken by the mist")
@@ -1197,6 +1256,7 @@ local function begin()
  board.Use.Enabled=false
  if night:GetAttribute("Mode")=="Hunter" then night:SetAttribute("Winner",escapeCount>0 and "Survivors" or "Keeper") end
  for p,e in crew do
+  publishSummary(p,e)
   if e.hiding then unhide(p) end
   if e.status~="Escaped" then
    -- The bus left without them (climax) or the night simply ran out.

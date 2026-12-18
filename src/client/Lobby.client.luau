@@ -38,15 +38,25 @@ new("Frame",card,{BackgroundColor3=color(gold),BorderSizePixel=0,Size=U(0,43,0,4
 label(card,"ROUTE 07 DEPOT   /   WAITING ROOM",24,30,420,22,14,teal,mono)
 local countdown=label(card,"",24,52,300,34,26,paper,bold)
 local readyCount=label(card,"",330,58,286,24,15,gold,mono,Enum.TextXAlignment.Right)
+local helpButton=button(card,"How to play",W-24-150,16,150,34)
+helpButton.Name="HowToPlay" helpButton.TextSize=14
+helpButton.BackgroundColor3=color("3a3020")
 -- Left column: ready + vote.
 local readyButton=button(card,"Ready",24,96,290,52)
 readyButton.TextSize=20
-label(card,"NEXT NIGHT",24,160,200,18,12,muted,mono)
+label(card,"VOTE FOR THE NEXT NIGHT   /   MODE  •  DIFFICULTY",24,160,290,18,11,muted,mono)
 local classic=button(card,"Classic",24,180,142,40)
 local hunter=button(card,"Hunter",172,180,142,40)
 local normal=button(card,"Normal",24,226,142,36)
 local nightmare=button(card,"Nightmare",172,226,142,36)
 normal.Name="Normal" nightmare.Name="Nightmare"
+-- Live vote counts on each button (players' Vote / DiffVote attributes).
+local voteTags={}
+for key,b in {Classic=classic,Hunter=hunter,Normal=normal,Nightmare=nightmare} do
+ voteTags[key]=label(b,"",0,0,34,b.Size.Y.Offset,13,gold,mono,Enum.TextXAlignment.Center)
+ voteTags[key].Name="Votes"
+ voteTags[key].Position=U(1,-36,0,0)
+end
 local modeNote=label(card,"",24,266,290,34,12,muted,plain)
 modeNote.TextWrapped=true modeNote.TextYAlignment=Enum.TextYAlignment.Top
 -- Right column: town preview.
@@ -231,6 +241,66 @@ local function paintShop()
   entry.button.TextColor3=color(usable and paper or "5c6b70")
  end
 end
+-- How to play: the night in three steps, what to know, and the controls. Opens by itself until you have seen it once.
+local help=corner(new("Frame",card,{Name="HowTo",BackgroundColor3=color(ink),BorderSizePixel=0,Size=U(1,0,1,0),Visible=false,ZIndex=10}),10)
+local function hl(str,x,y,w,h,size,tint,font,align)
+ local l=label(help,str,x,y,w,h,size,tint,font,align)
+ l.ZIndex=11 l.TextWrapped=true l.TextYAlignment=Enum.TextYAlignment.Top
+ return l
+end
+new("Frame",help,{BackgroundColor3=color(gold),BorderSizePixel=0,Size=U(0,43,0,4),Position=U(0,24,0,20),ZIndex=11})
+hl("HOW TO PLAY",24,30,300,30,24,paper,bold)
+hl("Get the town's lights back on, then catch the last bus out.",24,60,440,18,13,muted,plain)
+local helpClose=button(help,"Got it",W-24-140,18,140,40)
+helpClose.Name="GotIt" helpClose.ZIndex=12 helpClose.BackgroundColor3=color("2f6b5c")
+local steps={
+ {"Fix the fuse boxes","Amber boxes hide inside houses. Fix every one in a district: walk up and hold Use."},
+ {"Switch on the relay","Each district has one relay outside. Switch it on and its streets light up."},
+ {"Catch the bus","Light all three districts, then run to the stop and board before it leaves."},
+}
+for i,s in steps do
+ local tile=corner(new("Frame",help,{BackgroundColor3=color("172a33"),BorderSizePixel=0,Size=U(0,190,0,120),Position=U(0,24+(i-1)*199,0,88),ZIndex=11}),8)
+ tile.Name="Step"..i
+ local badge=corner(new("TextLabel",tile,{Text=tostring(i),Font=bold,TextSize=20,TextColor3=color(ink),BackgroundColor3=color(gold),
+  BorderSizePixel=0,Size=U(0,32,0,32),Position=U(0,10,0,10),ZIndex=12}),16)
+ badge.Name="Badge"
+ local t=label(tile,s[1],50,10,132,32,15,paper,bold)
+ t.ZIndex=12 t.TextWrapped=true
+ local b=label(tile,s[2],10,50,172,64,12,muted,plain)
+ b.ZIndex=12 b.TextWrapped=true b.TextYAlignment=Enum.TextYAlignment.Top
+end
+hl("GOOD TO KNOW",24,218,200,16,11,teal,mono)
+local tips={
+ "Locked house? The gold marker leads you to its key.",
+ "He's close: hide in a closet or under a bed.",
+ "A teammate is down: hold Use on them to help them up.",
+ "Voices in the fog are him. Don't follow them.",
+}
+for i,t in tips do
+ hl("•  "..t,24+((i-1)%2)*298,236+math.floor((i-1)/2)*36,290,34,12,paper,plain)
+end
+hl("CONTROLS",24,314,200,16,11,teal,mono)
+local controlCols={
+ {"keys","PC","Move  WASD\nRun  Shift\nUse  hold E\nLight  F   •   Map  M\nPing  G"},
+ {"touch","PHONE","Move  left thumbstick\nUse  tap and hold\nRun, Light, Map, Ping:\nthe buttons on screen"},
+ {"pad","CONTROLLER","Move  left stick   •   Run  L3\nUse  hold X\nLight  Y   •   Map  B\nPing  D-pad up"},
+}
+local controlHeads={}
+for i,c in controlCols do
+ controlHeads[c[1]]=hl(c[2],24+(i-1)*199,332,190,16,12,muted,mono)
+ local body=hl(c[3],24+(i-1)*199,350,190,80,12,paper,mono)
+ body.TextSize=12 body.LineHeight=1.1
+end
+local helpOpen=false
+local function openHelp(on)
+ helpOpen=on
+ help.Visible=on
+ gui:SetAttribute("HelpOpen",on)
+ if not on and me:GetAttribute("SeenGuide")~=true then signal:FireServer("Setting","SeenGuide",true) end
+ if Input.PreferredInput==Enum.PreferredInput.Gamepad then GuiService.SelectedObject=on and helpClose or helpButton end
+end
+helpButton.Activated:Connect(function() openHelp(true) end)
+helpClose.Activated:Connect(function() openHelp(false) end)
 -- Emote wheel: free emotes for everyone, the rest with the Emotes pass. Plays on your own character in the lobby.
 local wheel=new("Frame",screen,{Name="EmoteWheel",BackgroundTransparency=1,Size=U(0,0,0,0),Visible=false})
 local wheelScale=new("UIScale",wheel,{Scale=1})
@@ -312,6 +382,7 @@ Input.InputBegan:Connect(function(k,processed)
  if k.KeyCode==Enum.KeyCode.Tab or (k.KeyCode==Enum.KeyCode.ButtonSelect and not processed) then collapse(not collapsed) end
  if processed then return end
  if k.KeyCode==Enum.KeyCode.B or k.KeyCode==Enum.KeyCode.ButtonX then openWheel(not wheel.Visible) end
+ if k.KeyCode==Enum.KeyCode.H and not collapsed then openHelp(not helpOpen) end
 end)
 local function paint(b,on,enabled)
  b.BackgroundColor3=color(on and "2f6b5c" or slate)
@@ -325,6 +396,7 @@ local function refresh()
  if open and not wasOpen then
   collapse(false)
   ready=me:GetAttribute("Ready")==true
+  if me:GetAttribute("SeenGuide")~=true and (me:GetAttribute("TotalEscapes") or 0)==0 then openHelp(true) end
  end
  wasOpen=open
  if not open then
@@ -332,6 +404,7 @@ local function refresh()
   wheel.Visible=false
   emoteToggle.Visible=false
   if shopOpen then openShop(false) end
+  if helpOpen then help.Visible=false helpOpen=false gui:SetAttribute("HelpOpen",false) end
   if playing then stopEmote() end
   if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then GuiService.SelectedObject=nil end
   return
@@ -386,8 +459,21 @@ local function refresh()
  local count=#Players:GetPlayers()
  readyCount.Text=string.format("%d / %d READY",night:GetAttribute("ReadyCount") or 0,count)
  ready=me:GetAttribute("Ready")==nil and ready or me:GetAttribute("Ready")==true
- readyButton.Text=ready and "Ready  ✓" or "Ready up"
+ readyButton.Text=ready and "Ready  ✓   (tap to cancel)" or "Ready up"
  paint(readyButton,ready)
+ if not ready then readyButton.BackgroundColor3=color(gold) readyButton.TextColor3=color(ink) end
+ readyButton.TextSize=ready and 17 or 20
+ local tally={Classic=0,Hunter=0,Normal=0,Nightmare=0}
+ for _,p in Players:GetPlayers() do
+  local v,dv=p:GetAttribute("Vote"),p:GetAttribute("DiffVote")
+  if tally[v] then tally[v]+=1 end
+  if tally[dv] then tally[dv]+=1 end
+ end
+ for key,tag in voteTags do tag.Text=tally[key]>0 and tostring(tally[key]) or "" end
+ local pad0=Input.PreferredInput==Enum.PreferredInput.Gamepad
+ helpButton.Text=(pad0 and "" or Input.PreferredInput==Enum.PreferredInput.Touch and "" or "H  ").."How to play"
+ local kind=Input.PreferredInput==Enum.PreferredInput.Touch and "touch" or pad0 and "pad" or "keys"
+ for k,head in controlHeads do head.TextColor3=color(k==kind and gold or muted) end
  local vote=me:GetAttribute("Vote") or "Classic"
  local hunterOk=count>=(Config.HunterMinPlayers or 3)
  paint(classic,vote=="Classic")
@@ -397,7 +483,9 @@ local function refresh()
  local nextLevel=night:GetAttribute("NextDifficulty") or "Normal"
  paint(normal,level=="Normal" or (level=="" and nextLevel=="Normal"))
  paint(nightmare,level=="Nightmare")
- modeNote.Text="Leading: "..nextMode.." / "..nextLevel..(hunterOk and "   •   Hunter: one player is the Night Caller" or "   •   Hunter needs "..(Config.HunterMinPlayers or 3).."+ players")
+ modeNote.Text=(hunterOk and "Classic: escape together.  Hunter: one of you is the Night Caller." or "Classic: escape together.  Hunter needs "..(Config.HunterMinPlayers or 3).."+ players.")
+  .."\nLeading:  "..string.upper(nextMode).."  •  "..string.upper(nextLevel)
+ modeNote.TextColor3=color(paper)
  local escapes=me:GetAttribute("TotalEscapes") or 0
  local torch=me:GetAttribute("Torch") or (Config.TorchColors and Config.TorchColors[1].hex)
  for _,sw in swatches do

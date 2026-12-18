@@ -137,8 +137,127 @@ a_night   1 of 4 runs FAIL at :133 "mimic did not lure him: Quiet" (no route fou
 ```
 
 ## Unverified / open
-- a_night mimic lure failed once in 4 runs. Events.hiddenCall already skips ford points. I did not find the cause; it
-  is probably a route that `drift` could not compute in time. I left the test as it is (4 s).
+- a_night mimic lure failed once in 4 runs. **Resolved in Part 2:** he was choosing emerge spots inside a closed house
+  (see Part 2, item 1).
 - The Taken cutaway camera, the fade, crawling feel and the waypoint and arrow on a real phone and controller are
   checked only through attributes and layout rects, not by eye.
 - Lobby.client and Intro.client were not changed this pass; their tests (c_intro, b_client lobby panel) still pass.
+
+---
+
+# Part 2 (follow-up pass, Dec 17)
+The Codex agents were paused, so this pass stayed strictly in my own files. I didn't touch Effigy, Score, Sounds,
+AssetIds, the Graphics, Atmos or Voice clients, build, assets, art, or Terrain/Weather. I never staged Astra's
+uncommitted edits.
+
+## 1. a_night "mimic did not lure him: Quiet": root cause and fix
+- **Reproduced** with the new `tests/d_lure.luau`. It fires the Mimic 40 times: 24 from different streets, then 16 from
+  a_night's fixed long clear street (the player always stands at the same spot there; only the lure spot is random).
+  Before the fix: 1 miss in 40, from a_night's spot. The drift history showed `lure:noroute 0.53s [spots 6 routed 0 failed 6]`
+  with a dry goal.
+- **Diagnosis** (a temporary scan, since deleted):
+  - Every one of the 358 mimic call spots is reachable from the street, so the goal was fine.
+  - The start spots were the problem. Around that goal, 40 of 60 `Keeper:unseen()` picks were inside **17 Juniper**
+    (its floor, bed and walls). Out-of-sight indoor spots win the "can't be seen" test, but that house was closed or
+    locked, so no route out existed.
+  - When all 6 tries landed indoors the drift gave up, the lure was used up, and he stayed Quiet.
+- **Fix** (Keeper.luau):
+  - `Keeper:covered(spot)`: a ray straight up that hits anything under `town.Lots` means under a house roof.
+    `unseen()` now skips those spots. This also stops hunts from spawning him inside a house.
+  - The drift fallback: if no out-of-sight spot routes (or none exists, as on open ground where everything within
+    95 studs is in view), he tries the nearest hidden street points 22–130 studs out, up to 4 routes.
+  - The diagnostics stay: `ai.driftHistory` (last 24 drifts: why, result, seconds, detail). a_effigy prints it on a
+    noise-drift failure.
+- **After the fix**: around the same goal, 2 of 60 picks fail to route instead of 40 of 60 (one on a car roof, one on
+  a sidewalk; the fallback covers both).
+  - d_lure: 40/40 mimic + 16/16 noise (two runs).
+  - The new noise phase first showed 2 of 16 "nospot" misses in open ground. That is the same family (no hidden spot),
+    and widening the fallback to fog distance fixed it.
+  - a_night: 6/6 in a row, plus more in the full suite (below). a_effigy: 7/7 since the fallback.
+
+## 2. Lobby "How to play" (Lobby.client) + intro
+- A "How to play" panel over the lobby card (`HowTo`):
+  - The night in 3 numbered steps: fix the fuse boxes, switch on the relay, catch the bus.
+  - "Good to know": keys and the gold marker, hide in closets or under beds, help downed teammates up, don't follow voices.
+  - A controls table for PC, phone and controller; the column for your current input is highlighted.
+- It opens by itself for a first-timer (no escapes, new saved setting `SeenGuide` is false). "Got it" saves
+  `SeenGuide`. Anyone can reopen it with the How to play button or H.
+- **Votes:** the header reads "VOTE FOR THE NEXT NIGHT / MODE • DIFFICULTY", and each vote button shows a live count.
+  The note line explains Classic and Hunter and shows the leading choice in capitals.
+- **Ready:** the button is gold "Ready up" until you're ready, then "Ready ✓ (tap to cancel)".
+- **Intro:** one objective line fades in under the town name: "Get the lights back on in all three districts. Then
+  catch the last bus out."
+
+## 3. Results: a night summary per player
+- Rounds tracks `stats` on each crew entry: boxes, relays, rescues, keys, caught, takes (Night Caller). It also keeps
+  `lastCatch` (hiding / running / light on / alone / in water, plus `bled` for a bleed-out) and `endAt`.
+- At round end it publishes the player attribute `NightSummary` (JSON). Fields: role, outcome (Escaped / Taken / Missed),
+  boxes, relays, rescues, keys, caught, takes, survived (seconds from night start), tip.
+- **Tip rules**, first match wins:
+  - Night Caller: Blackout or Call advice.
+  - Escaped: "Hide sooner…" if you were caught, else "Try Nightmare".
+  - Then by how you were caught: bled out → crawl to your team; hiding → break line of sight first; running → walk when
+    he's near; water → use the bridges; light on → switch it off; alone → stick together.
+  - Otherwise: run for the bus (all lit), follow the gold marker (no boxes fixed), or split up.
+- **Nightfall's Results card** grows to show it:
+  - four stat tiles;
+  - a line with the outcome, times caught and time out there;
+  - three district pips with "N / M ON THE BUS";
+  - a gold "NEXT TIME" tip.
+  It keeps the established look and colours.
+
+## 4. Teammate name tags
+- One BillboardGui per teammate showing the name and metres. It sits straight in PlayerGui with ResetOnSpawn off,
+  because a Folder there is cleared when your character spawns; d_team caught that.
+- Updated 5 times a second.
+- Rules:
+  - Shown within 45 studs (30 with ThickFog), fading over the last 14 studs. Walls hide them (not AlwaysOnTop).
+  - Hidden while that teammate is hiding, never shown on a Role "Keeper" player, and only shown while you are Playing
+    or Down yourself (not to the Night Caller, not while you're Taken).
+  - A downed teammate's tag turns red with "• DOWN".
+- Cost: at most 11 billboards, 5 updates a second, no raycasts.
+
+## 5. Mid-night joiners
+- Status "Waiting" during a night: the card reads "Night in progress" / "YOU'LL JOIN THE NEXT ONE IN m:ss"
+  (time left in the night plus the Results screen).
+- The guide is hidden: no waypoint, no tips, no step badge, no tags. Spectating (prev / next / fly) still works.
+
+## 6. Other clarity changes (my files)
+- Down with teammates: the gold marker and edge arrow point at the nearest standing teammate, so "Crawl to your team"
+  has a direction. Solo players don't get it (they stand up by themselves).
+- Results tip, vote counts, the highlighted controls column, the H hotkey and the intro objective line (all above).
+
+## Part 2 tests
+- `d_lure` (new): 40 mimic + 16 noise drifts; any miss prints the drift history.
+- `d_lobby` (new): How to play opens for a first-timer (3 steps, controls), vote counts, gold ready button, SeenGuide,
+  the intro objective, then a night (box, key, two catches) → `NightSummary` + the results card.
+- `d_team` (new, 3 players, Cap 2):
+  - tags with distance; hidden while hiding, when far and on the Night Caller; the DOWN tag;
+  - the downed player's marker points at a teammate;
+  - the late joiner sees "Night in progress" with no guide.
+- `a_effigy`: prints the drift history on a noise-drift failure.
+
+## Part 2 results (scripts\runall.ps1, LastBus_D.rbxl built from this tree)
+Full suite, 31 runs, **all pass**: every test plus extra a_night ×2 and a_effigy ×1.
+```
+gameplay OK | solo true | layout unreachable 0/0 | a_hide OK | a_items OK | a_lobby OK | a_pass2 OK | a_mods OK
+b_audio MIX OK | b_client OK | b_layout OK (42 layouts, help panel and the taller results card fit) | c_visuals OK | c_intro OK
+a_terrain OK | a_perf OK (frame 16.9 ms) | a_assets OK | a_assets2 OK | a_gate OK | a_leash OK | a_wade OK | c_valley OK
+d_capture OK | d_guide OK | d_lure 40/40 + noise 16/16 | d_team OK (down marker Player1@20, joiner "YOU'LL JOIN THE NEXT ONE IN 10:01")
+d_lobby OK  summary {"boxes":1,"keys":1,"caught":2,"outcome":"Taken","tip":"Your light gives you away. Switch it off when he's close.",...}
+a_night OK x3 in the suite (6/6 earlier in a row)   a_effigy OK x2 in the suite
+```
+Pass totals since the a_night fix:
+- a_night 9/9
+- a_effigy 9/9 (one miss came before the fog-distance fallback; that path is now covered by d_lure's noise phase)
+- d_lure: 4 runs, every mimic and noise drift lured.
+Compile and analyzer are clean on my files; the only warning left, the Keeper `math.max` TypeError, was already in HEAD.
+The banned-word grep is empty.
+
+## Part 2 open / unverified
+- Name tags, the How to play panel and the taller results card are checked through attributes and layout rects, not by
+  eye on a phone or controller.
+- `SeenGuide`: a returning player whose save loads a moment after the lobby opens may see How to play once more. It
+  only auto-opens for players with no escapes.
+- d_team's first tag reading shows "1 m": the two test characters start at the same spawn, so it is read before the
+  test moves them apart. The later checks use the moved positions.

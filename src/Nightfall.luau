@@ -161,6 +161,23 @@ local heading=label(title,"LAST BUS",25,61,482,66,60,paper)
 local intro=label(title,"",28,137,476,64,17,paper,plain)
 intro.TextWrapped=true
 local foot=label(title,"",28,219,480,30,17,gold,mono)
+-- Results: your night in numbers, the team's districts and one tip (server attr NightSummary).
+local res={frame=new("Frame",title,{Name="Summary",BackgroundTransparency=1,Size=U(0,472,0,178),Position=U(0,28,0,202),Visible=false}),stats={},pips={},raw=nil}
+do
+ for i,k in {"boxes","relays","rescues","keys"} do
+  local tile=bevel(box(res.frame,(i-1)*120,0,112,60,"172a33"),6)
+  res.stats[k]=label(tile,"0",0,4,112,32,26,paper,bold,center)
+  res.stats[k].Name="Stat_"..k
+  label(tile,({"FUSE BOXES","RELAYS","RESCUES","KEYS FOUND"})[i],0,38,112,16,11,muted,mono,center)
+ end
+ res.line=label(res.frame,"",0,70,472,22,15,paper,plain)
+ res.line.Name="Line"
+ label(res.frame,"DISTRICTS LIT",0,102,120,16,11,muted,mono)
+ for i=1,3 do res.pips[i]=bevel(box(res.frame,124+(i-1)*72,103,64,14,"26363d"),4) end
+ res.team=label(res.frame,"",346,99,126,22,13,teal,mono,Enum.TextXAlignment.Right)
+ res.tip=label(res.frame,"",0,128,472,44,15,gold,plain)
+ res.tip.Name="Tip" res.tip.TextWrapped=true res.tip.TextYAlignment=Enum.TextYAlignment.Top
+end
 -- Action buttons: a 2-column grid bottom-right, filled per situation.
 local buttons=panel(box(screen,0,0,206,100,ink,1),"Buttons")
 local bs=scaler(buttons)
@@ -1086,6 +1103,60 @@ function updateMarker(cam,on)
  gui:SetAttribute("Waypoint",(g.label or "").."@"..math.floor(dist))
 end
 end
+-- Teammate name tags: soft, in-world (walls hide them), within 45 studs (30 in thick fog), fading toward the edge.
+-- Never on someone hiding, never on the Night Caller player, and only while you are out there yourself.
+do
+ local tags={}
+ local nextTags=0
+ local function tagFor(p)
+  local t=tags[p]
+  if t then return t end
+  -- Straight in PlayerGui with ResetOnSpawn off (a Folder there is cleared when your character spawns).
+  local b=new("BillboardGui",me.PlayerGui,{Name="Tag_"..p.Name,Size=U(0,150,0,40),StudsOffset=V(0,3.3,0),AlwaysOnTop=false,LightInfluence=0,
+   MaxDistance=60,ResetOnSpawn=false,Enabled=false})
+  local name=label(b,p.DisplayName,0,0,150,22,15,paper,bold,center)
+  name.Name="Name" name.TextStrokeTransparency=.55 name.TextStrokeColor3=color(ink)
+  local dist=label(b,"",0,21,150,16,12,muted,mono,center)
+  dist.Name="Distance" dist.TextStrokeTransparency=.7 dist.TextStrokeColor3=color(ink)
+  t={gui=b,name=name,dist=dist}
+  tags[p]=t
+  return t
+ end
+ Players.PlayerRemoving:Connect(function(p)
+  if tags[p] then tags[p].gui:Destroy() tags[p]=nil end
+ end)
+ function G.updateTags(on)
+  if os.clock()<nextTags then return end
+  nextTags=os.clock()+.2
+  local mineRoot=root(me)
+  local reach=get("Modifier")=="ThickFog" and 30 or 45
+  local list={}
+  for _,p in Players:GetPlayers() do
+   if p==me then continue end
+   local r=root(p)
+   local st=p:GetAttribute("Status")
+   local d=r and mineRoot and (r.Position-mineRoot.Position).Magnitude or math.huge
+   local show=on and r~=nil and (st=="Playing" or st=="Down") and p:GetAttribute("Role")~="Keeper" and p:GetAttribute("Hiding")~=true and d<=reach
+   if not show then
+    if tags[p] then tags[p].gui.Enabled=false end
+    continue
+   end
+   local t=tagFor(p)
+   t.gui.Adornee=r
+   t.gui.Enabled=true
+   local fade=1-math.clamp((d-(reach-14))/14,0,1)
+   local down=st=="Down"
+   t.name.Text=p.DisplayName..(down and "  •  DOWN" or "")
+   t.name.TextColor3=color(down and alert or paper)
+   t.name.TextTransparency=1-fade*.88
+   t.dist.Text=string.format("%d m",math.floor(d*.28+.5))
+   t.dist.TextTransparency=1-fade*.75
+   table.insert(list,p.Name)
+  end
+  table.sort(list)
+  gui:SetAttribute("Tags",table.concat(list,","))
+ end
+end
 local function cinematic(cam)
  local a=os.clock()*.056
  cam.CameraType=Enum.CameraType.Scriptable
@@ -1281,7 +1352,7 @@ local function layout(w,h)
  note.Position=U(0,w/2-230*n,0,h-20-bottomUsed-36*n)
  stamina.Position=U(0,w/2-92,0,h-11)
  place(map,ms,510,520,1.32,w,h,cw,ch)
- place(title,ts,528,268,1.22,w,h,cw,ch)
+ place(title,ts,528,title.Size.Y.Offset,1.22,w,h,cw,ch)
  place(settings,sps,300,326,s*1.1,w,h,cw,ch)
  cs.Scale=n
  captions.Position=U(0,w/2-230*n,0,h-20-bottomUsed-36*n-6-72*n)
@@ -1446,6 +1517,11 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
   else
    goalTitle.Text=follow(cam,dt)
    goalNote.Text=(status=="Escaped" and "ON THE BUS" or "NEXT ROUND SOON").."   •   "..(inputKind()=="pad" and "LB / RB" or inputKind()=="touch" and "PREV / NEXT" or "Q / E").."  SWITCH"
+   if status=="Waiting" then
+    -- Joined mid-night: you watch until this night ends and join the next one from the lobby.
+    goalTitle.Text="Night in progress"
+    goalNote.Text="YOU'LL JOIN THE NEXT ONE IN "..clock((get("Ends") or now())-now()+(Config.Results or 0))
+   end
   end
  elseif inIntro then
   -- The opening shot (Intro.client) owns the camera and controls until the night starts.
@@ -1461,7 +1537,8 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  local veil=if since<.6 then 1-since/.6 elseif since<1.6 then 0 else math.min(1,(since-1.6)/1.2)
  fade.BackgroundTransparency=math.min(veil,victimVeil(status))
  -- The guide marker and edge arrow (every frame so they track smoothly).
- updateMarker(cam,playing and not keeper and not hiding and not map.Visible and not settings.Visible and r~=nil)
+ updateMarker(cam,((playing and not keeper and not hiding) or (down and get("Roster")~=1)) and not map.Visible and not settings.Visible and r~=nil)
+ G.updateTags(live and (playing or down) and not keeper and not taken)
  -- Down: your eyes drop to the ground while you crawl (first person stays; the body is posed prone by Bodies.client).
  local myHum=r and r.Parent and r.Parent:FindFirstChildOfClass("Humanoid")
  if myHum then
@@ -1533,6 +1610,12 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  if energy<=1 then sprint(false) end
  local lobbyGui=me.PlayerGui:FindFirstChild("LastBusLobby")
  title.Visible=not live and not inIntro and not (phase=="Lobby" and lobbyGui and lobbyGui.Enabled)
+ if phase~="Results" then res.frame.Visible=false end
+ do
+  local tall=res.frame.Visible
+  title.Size=U(0,528,0,tall and 446 or 268)
+  foot.Position=U(0,28,0,tall and 397 or 219)
+ end
  local clear=not map.Visible and not settings.Visible and not inIntro
  for i=#captionLines,1,-1 do
   local l=captionLines[i]
@@ -1614,6 +1697,13 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
    card.step("!")
    goalTitle.Text=get("Roster")==1 and "Catching your breath" or "You're down  •  Crawl to your team"
    goalNote.Text=(get("Roster")==1 and "BACK ON YOUR FEET IN " or "A TEAMMATE CAN HELP YOU UP   /   ")..clock((mine("Deadline") or now())-now())
+   -- The marker points at the nearest teammate still standing, so "crawl to your team" has a direction.
+   local best,bd=nil,math.huge
+   for _,p in Players:GetPlayers() do
+    local pr=p~=me and p:GetAttribute("Status")=="Playing" and p:GetAttribute("Role")~="Keeper" and root(p)
+    if pr and (pr.Position-r.Position).Magnitude<bd then best,bd=p,(pr.Position-r.Position).Magnitude end
+   end
+   G.current=best and get("Roster")~=1 and {part=root(best),label=best.DisplayName,step="!"} or nil
   elseif hiding then
    card.step(nil)
    goalTitle.Text="Hiding   /   Hold still"
@@ -1650,6 +1740,27 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
    local you=if m=="Hunter" and role()=="Keeper" then "" elseif status=="Escaped" then "  You made the bus."
     elseif mine("TakenAt") then "  The mist took you." else "  You missed the bus."
    intro.Text=string.format("%d of %d boarded Route 07.  %d of 3 districts got their lights back.",get("Escaped") or 0,get("Roster") or 0,get("Power") or 0)..you
+   local raw=mine("NightSummary")
+   if raw~=res.raw then
+    res.raw=raw
+    local ok,d=pcall(function() return game:GetService("HttpService"):JSONDecode(raw) end)
+    res.data=ok and type(d)=="table" and d or nil
+   end
+   local d=res.data
+   res.frame.Visible=d~=nil
+   if d then
+    local keeperNight=d.role=="Keeper"
+    for k,l in res.stats do l.Text=tostring(d[k] or 0) l.Parent.Visible=not keeperNight end
+    local survived=string.format("%d:%02d",(d.survived or 0)//60,(d.survived or 0)%60)
+    res.line.Text=keeperNight and string.format("You took %d tonight.",d.takes or 0)
+     or string.format("%s   •   Caught %d %s   •   Out there %s",d.outcome=="Escaped" and "Escaped" or d.outcome=="Taken" and "Taken by the mist" or "Missed the bus",
+      d.caught or 0,d.caught==1 and "time" or "times",survived)
+    local power=get("Power") or 0
+    for i,pip in res.pips do pip.BackgroundColor3=color(i<=power and gold or "26363d") end
+    res.team.Text=string.format("%d / %d ON THE BUS",get("Escaped") or 0,get("Roster") or 0)
+    res.tip.Text="NEXT TIME   "..tostring(d.tip or "")
+    gui:SetAttribute("ResultTip",tostring(d.tip or ""))
+   end
    foot.Text="NEXT NIGHT   /   "..remaining
   else
    heading.Text="LAST BUS"

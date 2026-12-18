@@ -170,6 +170,12 @@ function Keeper:cry(kind,gap,force)
  self.token:SetAttribute("Cry",kind)
  return true
 end
+-- Drift diagnostics for tests (last 24 attempts): {why, result, seconds, detail}.
+function Keeper:note(why,result,secs,detail)
+ self.driftHistory=self.driftHistory or {}
+ table.insert(self.driftHistory,{why,result,secs,detail})
+ if #self.driftHistory>24 then table.remove(self.driftHistory,1) end
+end
 -- Can any player currently see this spot?
 function Keeper:seen(spot)
  for p in self.crew or {} do
@@ -309,6 +315,14 @@ function Keeper:shadow(p,far)
  return nil
 end
 -- Somewhere he can emerge unseen: out of every player's line of sight and at least `near` studs from all of them.
+-- Under a house roof (indoors or a porch): no good spot to emerge. A closed or locked house has no route out, and
+-- out-of-sight indoor spots won every pick near dense blocks (the a_night mimic miss).
+function Keeper:covered(spot)
+ local lots=self.town:FindFirstChild("Lots")
+ if not lots then return false end
+ local hit=workspace:Raycast(spot+V(0,.5,0),V(0,40,0),self.rays)
+ return hit~=nil and hit.Instance:IsDescendantOf(lots)
+end
 function Keeper:unseen(center,radius,near)
  for k=1,30 do
   local a=k*2.39996+math.random()
@@ -317,6 +331,7 @@ function Keeper:unseen(center,radius,near)
   if not self:inTown(spot,46) or math.abs(spot.Y-center.Y)>20 then continue end
   -- Never rise out of the river itself: routes from under water fail and he would stand stuck mid-stream.
   if depth(spot)>((Config.Wade or {}).Depth or .6) then continue end
+  if self:covered(spot) then continue end
   local ok=true
   for p in self.crew do
    local r=self.root(p)
@@ -651,8 +666,8 @@ function Keeper:investigate(t,dt)
  if left<self.stopAt or close or t>=self.nextTime then self.searching=nil self:rest(t,8) end
 end
 -- Pick an unseen spot that actually has a walkable route to the goal (checked off-thread), then emerge there.
-function Keeper:drift(t,at,stopAt,search)
- if self.drifting then return true end
+function Keeper:drift(t,at,stopAt,search,why)
+ if self.drifting then self:note(why or "?","busy",0,"") return true end
  -- A goal in the river (a ford, a call over the water) has no route that ends under water: head for the nearest dry
  -- street point instead, so the sound still draws him to the bank.
  if not search and depth(at)>((Config.Wade or {}).Depth or .6) then
@@ -664,6 +679,7 @@ function Keeper:drift(t,at,stopAt,search)
   if best and bd<60 then at=self:ground(best+V(0,4,0),2) end
  end
  self.drifting=true
+ local t0=workspace:GetServerTimeNow()
  local stamp=self.version
  task.spawn(function()
   -- Prefer a spot whose route heads fairly straight for the sound, so he is seen walking toward it rather than
@@ -691,8 +707,40 @@ function Keeper:drift(t,at,stopAt,search)
     if ratio<1.35 then break end
    end
   end
+  -- No out-of-sight spot nearby routed (a fenced yard, a dead end) or none exists (open ground, where everything within
+  -- 95 studs is in view): the nearest hidden street point 22-130 studs out, out in the fog if need be.
+  if not best and self.version==stamp and self.state=="Quiet" then
+   local streets={}
+   for _,q in self.nav do
+    local d=((q-at)*V(1,0,1)).Magnitude
+    if d>=22 and d<=130 and depth(q)<=.05 then table.insert(streets,{q,d}) end
+   end
+   table.sort(streets,function(x,y) return x[2]<y[2] end)
+   for i,s in streets do streets[i]=s[1] end
+   local checked=0
+   for _,q in streets do
+    if checked>=4 then break end
+    local spot=self:ground(q+V(0,4,0),2)
+    if self:seen(spot) then continue end
+    local close=false
+    for p in self.crew do
+     local r=self.root(p)
+     if r and (r.Position-spot).Magnitude<26 then close=true break end
+    end
+    if close then continue end
+    checked+=1
+    tried+=1
+    local path=newPath()
+    local ok=pcall(function() path:ComputeAsync(spot-V(0,HIGH,0),at) end)
+    if self.version~=stamp or self.state~="Quiet" then break end
+    if ok and path.Status==Enum.PathStatus.Success then routed+=1 best,bestPoints,bestRatio=spot,path:GetWaypoints(),99 break end
+    failed+=1
+   end
+  end
   self.driftLog=string.format("spots %d routed %d failed %d ratio %.2f goal %.1f,%.1f,%.1f wet %.2f",tried,routed,failed,bestRatio,
    at.X,at.Y,at.Z,depth(at))
+  self:note(why or "?",(best and self.version==stamp and self.state=="Quiet") and "ok" or (self.version~=stamp and "version") or (self.state~="Quiet" and "state:"..self.state) or (tried==0 and "nospot") or "noroute",
+   workspace:GetServerTimeNow()-t0,self.driftLog)
   if best and self.version==stamp and self.state=="Quiet" then
    local now=workspace:GetServerTimeNow()
    self.token.CFrame=facing(best,at)
@@ -733,7 +781,7 @@ function Keeper:searchHide(t,need)
  self.night:SetAttribute("HideChecks",self.searches)
  self.night:SetAttribute("HideCheck",best.Name)
  self.nextTime=t+4
- return self:drift(t,self:ground(self.hideUse[best].from.Position,0),2.4,best)
+ return self:drift(t,self:ground(self.hideUse[best].from.Position,0),2.4,best,"search")
 end
 function Keeper:lure(t)
  if t-self.startTime<20 then return false end
@@ -741,7 +789,7 @@ function Keeper:lure(t)
  if typeof(at)=="Vector3" and stamp>self.lureSeen and t-stamp<=8 then
   self.lureSeen=stamp
   self.heard=nil
-  return self:drift(t,at,4)
+  return self:drift(t,at,4,nil,"lure")
  end
  -- A loud player (sprinting, slamming doors, energizing relays) draws him closer, at most every 25 s.
  if t>=self.noiseAt then
@@ -751,7 +799,7 @@ function Keeper:lure(t)
     self.noiseAt=t+25
     self.target=p
     self.heard=p
-    return self:drift(t,r.Position,20)
+    return self:drift(t,r.Position,20,nil,"noise")
    end
   end
  end

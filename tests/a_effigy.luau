@@ -125,7 +125,9 @@ local ok,err=pcall(function()
  task.wait(2.5)
  H.noise(p,.95)
  task.wait(1.2)
- assert(ai.state=="Watch" and ai.investigating and ai.target==p and ai.stopAt>=16,"noise ignored: "..tostring(ai.state))
+ local hist={}
+ for _,h in ai.driftHistory or {} do table.insert(hist,string.format("%s:%s %.2fs [%s]",h[1],h[2],h[3],h[4])) end
+ assert(ai.state=="Watch" and ai.investigating and ai.target==p and ai.stopAt>=16,"noise ignored: "..tostring(ai.state).." at "..tostring(r.Position).." drifts "..table.concat(hist," ; "))
  t=now()+12
  local closest=1e9
  repeat task.wait(.1) closest=math.min(closest,(ai.token.Position-r.Position).Magnitude) until ai.state=="Quiet" or now()>t
