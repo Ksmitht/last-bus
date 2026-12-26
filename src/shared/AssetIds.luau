@@ -132,4 +132,11 @@ ids["Mantle"] = "rbxassetid://127444960850341" -- Mesh
 ids._model["Mantle"] = "rbxassetid://97600072858713"
 ids["Hackles"] = "rbxassetid://134801742173797" -- Mesh
 ids._model["Hackles"] = "rbxassetid://71674354703588"
+ids["WardAir"] = "rbxassetid://102563762357265" -- Audio
+ids["DrainRun"] = "rbxassetid://81094210269738" -- Audio
+ids["DispatchFan"] = "rbxassetid://83018777996959" -- Audio
+ids["LockerDraft"] = "rbxassetid://83874446346260" -- Audio
+ids["SealPlant"] = "rbxassetid://100867699149158" -- Audio
+ids["VaultAir"] = "rbxassetid://139446673666843" -- Audio
+ids["ColaCooler"] = "rbxassetid://102693176308977" -- Audio
 return ids

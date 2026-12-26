@@ -38,7 +38,9 @@ function Score.onCue(callback)
  return cues.Event:Connect(callback)
 end
 -- Do not reveal inaudible events to players across town.
+-- Score.captions (Captions.client, only while captions are on) gets every cue and sound, and judges by the sound itself.
 local function cue(kind,pos,range)
+ if Score.captions then Score.captions.cue(kind,pos) end
  local cam=workspace.CurrentCamera
  if range and pos and cam and (cam.CFrame.Position-pos).Magnitude>=range then return end
  local now=os.clock()
@@ -116,7 +118,10 @@ end
 -- make(name, parent, gain, speed): nil when the id failed and there is no fallback (decorative layers).
 local function make(name,parent,gain,speed,private)
  local e=list[name]
- if not e or (failed[name] and not e.fallback) then return nil end
+ if not e or (failed[name] and not e.fallback) then
+  if e and Score.captions then Score.captions.missing(name,parent,e.volume*(gain or 1),e.min or 8,e.max or 58,private) end
+  return nil
+ end
  local s=Instance.new("Sound")
  s.Name=name
  apply(s,name,gain,speed)
@@ -130,13 +135,14 @@ local function make(name,parent,gain,speed,private)
  s.RollOffMode=Enum.RollOffMode.InverseTapered
  s.RollOffMinDistance=e.min or 8
  s.RollOffMaxDistance=e.max or 58
- s.SoundGroup=private and own or weather[name] and ambience or world
+ s.SoundGroup=private and own or (weather[name] or e.room) and ambience or world
  s.Parent=parent
  if not s.Looped then
   s.Ended:Once(function() task.delay(.1,function() s:Destroy() end) end)
   -- Terrain attachments already have a short lifetime, even when playback fails.
   if not parent:IsA("Attachment") then game:GetService("Debris"):AddItem(s,40) end
  end
+ if Score.captions then Score.captions.sound(s) end
  return s
 end
 Score.make=make
@@ -322,6 +328,12 @@ local function level(name,gain,speed)
  l.sound.Volume=(fb and (e.fvolume or e.volume) or e.volume)*gain
  l.sound.PlaybackSpeed=(fb and (e.fpitch or 1) or (e.pitch or 1))*(speed or 1)
 end
+local function recover(name)
+ if not failed[name] then return end
+ failed[name]=nil
+ local l=loops[name]
+ if l then apply(l.sound,name,l.gain,l.speed) l.sound:Play() end
+end
 -- Detect ids that fail to load and swap running loops to their fallback.
 local function fail(name)
  if failed[name] then return end
@@ -340,7 +352,9 @@ end
 Score.fail=fail
 task.spawn(function()
  local probes,byId={}, {}
+ local arrived={}
  for name,e in list do
+  if e.file then continue end -- bundled with Roblox, always there
   local s=Instance.new("Sound")
   s.SoundId=source(e,false)
   table.insert(probes,s)
@@ -348,13 +362,22 @@ task.spawn(function()
  end
  pcall(function()
   ContentProvider:PreloadAsync(probes,function(id,status)
-   if status==Enum.AssetFetchStatus.Failure and byId[id] then fail(byId[id]) end
+   if not byId[id] then return end
+   if status==Enum.AssetFetchStatus.Success then arrived[id]=true
+   elseif status==Enum.AssetFetchStatus.Failure then fail(byId[id]) end
   end)
  end)
  task.wait(12)
  for _,s in probes do
-  if (not s.IsLoaded or s.TimeLength<=0) and byId[s.SoundId] then fail(byId[s.SoundId]) end
-  s:Destroy()
+  local name=byId[s.SoundId]
+  if name and not arrived[s.SoundId] and (not s.IsLoaded or s.TimeLength<=0) then
+   -- A slow connection isn't a missing recording: use the stand-in until this one turns up.
+   s.Loaded:Once(function()
+    if s.TimeLength>0 then recover(name) end
+    s:Destroy()
+   end)
+   fail(name)
+  else s:Destroy() end
  end
 end)
 local wind=loop("Wind")
@@ -1040,6 +1063,7 @@ function Score.update(dt,distance,hunting,scared,token,night)
  if departure then levelNow=math.max(levelNow,.83) end
  amount+=(levelNow-amount)*k(levelNow>amount and 3.1 or .98)
  local calm=1-math.clamp(amount*3,0,1)
+ Score.roomGain=calm*mix.crickets
  local raining=Score.weather=="Rain"
  wet+=((raining and 1 or 0)-wet)*k(.6)
  if wind then level("Wind",(.9+.2*math.sin(t*.31))*calm*(1-wet*.45)*(restless and 1.38 or 1),1) end

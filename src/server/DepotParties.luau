@@ -44,6 +44,24 @@ local function leave(p)
  end
 end
 
+local function invite(group,target)
+ local entry={group=group}
+ invitations[target]=entry
+ target:SetAttribute("PartyInvite",group[1].UserId)
+ task.delay(45,function()
+  if invitations[target]==entry then clearInvite(target) end
+ end)
+end
+
+-- For a friend who arrived through the host's Roblox invite. Joining is still up to them.
+function Parties.offer(host,guest)
+ local group=parties[host]
+ if host==guest or not group or group[1]~=host or #group>=Config.Cap or not available(host) or not available(guest)
+  or parties[guest] or guest:GetAttribute("Bay") or invitations[guest] then return false end
+ invite(group,guest)
+ return true
+end
+
 function Parties.action(p,action,target)
  local group=parties[p]
  if action=="Create" then
@@ -58,12 +76,7 @@ function Parties.action(p,action,target)
   local now=os.clock()
   if invitations[target] or now<(inviteAfter[p] or 0) then return "Please wait before sending another invite." end
   inviteAfter[p]=now+2
-  local invite={group=group}
-  invitations[target]=invite
-  target:SetAttribute("PartyInvite",p.UserId)
-  task.delay(45,function()
-   if invitations[target]==invite then clearInvite(target) end
-  end)
+  invite(group,target)
   return "Invitation sent to @"..target.Name
  elseif action=="Accept" or action=="Decline" then
   local invite=invitations[p]

@@ -4,21 +4,36 @@
 -- fpulse = the fallback loops and pulses that many times a second until its caller stops it (it stands in for a long recording).
 -- pitch is the base PlaybackSpeed; Score multiplies it for melodic use. min/max = 3D roll-off distances.
 local ids=require(script.Parent:WaitForChild("AssetIds"))
+local function audioId(key)
+ local uri=rawget(ids,key)
+ return type(uri)=="string" and tonumber(uri:match("^rbxassetid://([1-9]%d+)$"))
+end
+-- Decorative loops stay silent until their own recording is available.
+local function room(name,volume,near,far)
+ local id=audioId(name)
+ if not id then return nil end
+ return {id=id,volume=volume,min=near or 10,max=far or 32,loop=true,room=true}
+end
 -- Complete, single-take monster cues. The score retains its old layered
 -- performances for ids that have yet to clear moderation or fail to load.
 local function caller(name,volume,near,far,backup)
- local uri=rawget(ids,"Caller"..name)
- local id=type(uri)=="string" and tonumber(uri:match("^rbxassetid://([1-9]%d+)$"))
+ local id=audioId("Caller"..name)
  if not id then return nil end
  return {id=id,volume=volume,min=near,max=far,fallback=backup}
 end
 local function valley(name,volume,file,pitch)
- local uri=rawget(ids,"Valley"..name)
- local id=type(uri)=="string" and tonumber(uri:match("^rbxassetid://([1-9]%d+)$"))
+ local id=audioId("Valley"..name)
  if not id then return {file=file,volume=volume,pitch=pitch} end
  return {id=id,volume=volume,fallback=file,fpitch=pitch}
 end
 return {
+ WardAir = room("WardAir",.09),
+ DrainRun = room("DrainRun",.10),
+ DispatchFan = room("DispatchFan",.08),
+ LockerDraft = room("LockerDraft",.075),
+ SealPlant = room("SealPlant",.08),
+ VaultAir = room("VaultAir",.065),
+ ColaCooler = room("ColaCooler",.07,4,14),
  CallerHollow = caller("Hollow",.91,35,665,"action_falling.ogg"),
  CallerJaw = caller("Jaw",.94,15,69,"action_footsteps_plastic.mp3"),
  CallerDoor = caller("Door",.75,12,42,"action_falling.ogg"),

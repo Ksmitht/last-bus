@@ -288,6 +288,14 @@ local function valley(parent,pos,scale)
 end
 local markers={}
 local layer
+-- Several hundred strips of road, so only once the map is opened.
+local streets
+local function drawRoads()
+ if not map.Visible or not streets or streets:GetAttribute("Drawn") then return end
+ streets:SetAttribute("Drawn",true)
+ roads(streets,mapPos,mapScale,12)
+end
+map:GetPropertyChangedSignal("Visible"):Connect(drawRoads)
 local function buildMap()
  relays=town:FindFirstChild("Relays") or relays
  cabinets=town:FindFirstChild("Cabinets") or cabinets
@@ -310,7 +318,8 @@ local function buildMap()
  if layer then layer:Destroy() end
  layer=new("Frame",field,{Name="Town",BackgroundTransparency=1,Size=U(0,0,0,0),ZIndex=0})
  valley(layer,mapPos,mapScale)
- roads(layer,mapPos,mapScale,12)
+ streets=new("Frame",layer,{Name="Roads",BackgroundTransparency=1,Size=U(0,0,0,0)})
+ drawRoads()
  local region=town:FindFirstChild("Expansion")
  region=region and region:FindFirstChild("Regions")
  for _,part in region and region:GetChildren() or {} do
@@ -403,11 +412,6 @@ end
 local lowButton=toggleRow(52,"Low quality")
 local closeSettings=bevel(new("TextButton",settings,{Size=U(0,260,0,34),Position=U(0,20,0,280),BackgroundColor3=color("26363d"),
  Font=bold,TextSize=14,TextColor3=color(paper),Text="Close",BorderSizePixel=0,Selectable=true,Modal=true}),8)
--- Captions: short lines for important sounds, with a direction ("[A door creaks — behind you]").
-local captions=new("Frame",screen,{Name="Captions",BackgroundTransparency=1,Size=U(0,460,0,72),Visible=true})
-local cs=scaler(captions)
-new("UIListLayout",captions,{VerticalAlignment=Enum.VerticalAlignment.Bottom,HorizontalAlignment=Enum.HorizontalAlignment.Center,
- SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,2)})
 -- Effects layer (full screen, ignores inset): fade, vignette, hidden-view edges.
 local fade=new("Frame",fx,{Name="Fade",BackgroundColor3=Color3.new(),BackgroundTransparency=1,Size=U(1,0,1,0),BorderSizePixel=0,ZIndex=5})
 local vignette=new("Frame",fx,{Name="Vignette",BackgroundTransparency=1,Size=U(1,0,1,0),Visible=false})
@@ -675,7 +679,9 @@ lowButton.Activated:Connect(function() setLow(not low) end)
 do
 local flickerButton=toggleRow(92,"Reduce flicker")
 flickerButton.Name="ReduceFlicker"
-local captionButton=toggleRow(132,"Captions")
+local captionButton=toggleRow(132,"")
+label(settings,"Captions",20,131,170,20,15,paper,plain)
+label(settings,"Playing muted? Try these.",20,150,174,17,12,muted,plain).Name="CaptionHint"
 captionButton.Name="Captions"
 local guideButton=toggleRow(172,"Minimal guide")
 guideButton.Name="MinimalGuide"
@@ -942,52 +948,8 @@ signal.OnClientEvent:Connect(function(kind,a,b,c)
 end)
 me:GetAttributeChangedSignal("Hiding"):Connect(function() if not mine("Hiding") then stopHiding() end end)
 me:GetAttributeChangedSignal("IntroSkipped"):Connect(function() if mine("IntroSkipped")==true then signal:FireServer("IntroSkipped") end end)
-local captionLines,captionOrder={},0
-do
--- Captions (Score.onCue from the sound mix): one line per cue, newest at the bottom, gone after 4 s.
-local cueText={Door="A door creaks",Glass="Tapping on glass",Footsteps="Footsteps",Growl="A low growl",Breath="Heavy breathing",
- Whisper="A rasp at your ear",Mimic="A voice calls out",Crows="Crows burst into the air",Phone="A phone rings",Alarm="A car alarm wails",
- Help='Someone calls “Help me!”',Scratch="Claws scrape the glass",Retreat="Footsteps fade away",Stare="Two clicks and a rising growl",
- Dog="A dog barks",Howl="A distant howl",Lamp="A streetlight pops",Blackout="The lights die",Siren="A siren wails",Horn="The bus horn sounds",
- Captured="Someone cries out",Ping="Ping",Walkie="Walkie static",Heartbeat="Your heartbeat pounds",Switch="A switch clunks",Power="Power hums back on",
- Splash="Splashing through water",Unleashed="A deep groan rolls across the whole town",
- Lunge="Something lunges",Grab="Claws seize someone",Drag="Something is dragged across the ground",Collapse="A body hits the ground",
- Crawl="Someone crawls",Groan="A long groan echoes through the valley",Shriek="A piercing shriek",
- Click="A jaw clicks twice",Rattle="Something rattles a hiding place",Taken="A far, long cry fades into the mist",
- Rattling="A locked door rattles",Locked="A locked door rattles",Fuse="A fuse snaps into place",Relay="A relay lever clanks",Jump="Feet land hard",
- Wade="Wading through water",Battery="Your flashlight flickers low",Key="Keys jingle",Scream="A scream in the distance",Thud="A heavy thud",
- Scrape="Something scrapes the ground",Creak="Floorboards creak",Knock="Knocking",
- Plea="A voice pleads, then breaks into a roar",Bawl="A roaring scream echoes",Spark="Sparks crack from a fuse box",
- Bolt="A bolt slides",Gate="An iron gate grinds open",Patrol="Heavy footsteps on stone"}
-local function direction(pos)
- local cam=workspace.CurrentCamera
- if typeof(pos)~="Vector3" or not cam then return nil end
- local rel=cam.CFrame:PointToObjectSpace(pos)
- local flat=Vector2.new(rel.X,rel.Z)
- if flat.Magnitude<7 then return "right beside you" end
- local deg=math.deg(math.atan2(rel.X,-rel.Z))
- return if math.abs(deg)<40 then "ahead" elseif math.abs(deg)>135 then "behind you" elseif deg<0 then "to your left" else "to your right"
-end
-local function caption(kind,pos)
- if mine("Captions")~=true or typeof(kind)~="string" then return end
- local text=cueText[kind] or kind
- local dir=direction(pos)
- local line="["..text..(dir and " — "..dir or "").."]"
- for _,l in captionLines do
-  if l.text==line then l.expires=os.clock()+4 return end
- end
- captionOrder+=1
- local box=new("TextLabel",captions,{Text=line,Font=plain,TextSize=15,TextColor3=color(paper),BackgroundColor3=color(ink),BackgroundTransparency=.25,
-  Size=U(0,0,0,22),AutomaticSize=Enum.AutomaticSize.X,LayoutOrder=captionOrder,BorderSizePixel=0})
- new("UIPadding",box,{PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,8)})
- bevel(box,5)
- table.insert(captionLines,{text=line,label=box,expires=os.clock()+4})
- while #captionLines>3 do table.remove(captionLines,1).label:Destroy() end
- gui:SetAttribute("Caption",line)
-end
-if type(Score.onCue)=="function" then pcall(Score.onCue,caption) end
-new("BindableEvent",gui,{Name="Caption"}).Event:Connect(caption)
-end
+-- Other scripts caption their own sounds with gui.Caption:Fire(words, position). Captions.client draws them.
+new("BindableEvent",gui,{Name="Caption"})
 me:GetAttributeChangedSignal("LightOn"):Connect(function()
  if mine("LightOn")==false and flash then flash=false lightSent=false end
 end)
@@ -1202,7 +1164,7 @@ local function pickGoal(r)
 end
 local tipsShown={}
 function tip(id,text)
- if tipsShown[id] or minimal() or (tonumber(mine("TotalEscapes")) or 0)>0 then return end
+ if tipsShown[id] or minimal() or mine("GuideOwns")==true or (tonumber(mine("TotalEscapes")) or 0)>0 then return end
  tipsShown[id]=true
  table.insert(G.queue,text)
 end
@@ -1661,7 +1623,7 @@ local function layout(w,h)
  if get("Phase")~="Night" then gear.Position=U(0,w-16-40*s,0,12) end
  local cw,ch=chatZone(w,h,touch)
  -- Objective card: top band between the chat window and the district panel when it fits at a readable size,
- -- else bottom centre (where the toast and captions stack above it).
+ -- else bottom centre (where the toast stacks above it).
  local cardH=goal.Size.Y.Offset
  local left=(cw>0 and cw+12 or 16)
  local right=w-16-248*s-12-(compact and 152*s or 0) -- compact: the pack sits left of the district panel
@@ -1680,9 +1642,7 @@ local function layout(w,h)
  stamina.Position=U(0,w/2-92,0,h-11)
  place(map,ms,510,520,1.32,w,h,cw,ch)
  place(title,ts,528,title.Size.Y.Offset,1.22,w,h,cw,ch)
- place(settings,sps,300,326,s*1.1,w,h,cw,ch)
- cs.Scale=n
- captions.Position=U(0,w/2-230*n,0,h-20-bottomUsed-36*n-6-72*n)
+ place(settings,sps,300,326,math.max(s*1.1,.9),w,h,cw,ch)
  gui:SetAttribute("ChatZone",Vector2.new(cw,ch))
  -- Buttons: 2 columns, bottom-up; keep clear of the touch jump button and the goal panel.
  -- 2 columns; on short screens 5+ buttons (the Night Caller's) go in 3 columns so they stay below the status panels.
@@ -1718,7 +1678,7 @@ local function track(o)
   local e={light=o,want=o.Enabled,culled=false}
   lamps[o]=e
   o:GetPropertyChangedSignal("Enabled"):Connect(function()
-   if writing then return end
+   if writing or o:GetAttribute("Zone") then return end
    e.want=o.Enabled
    if e.culled and o.Enabled then writing=true o.Enabled=false writing=false end
   end)
@@ -1734,6 +1694,8 @@ local function cull(cam)
  local eye=cam.CFrame.Position
  writing=true
  for o,e in lamps do
+  -- Cull.client looks after these.
+  if o:GetAttribute("Zone") then e.culled=false continue end
   local p=o.Parent
   local far=low and p and p:IsA("BasePart") and (p.Position-eye).Magnitude>80
   if far and not e.culled then e.culled=true o.Enabled=false
@@ -1968,11 +1930,6 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
   foot.Position=U(0,28,0,tall and 397 or 219)
  end
  local clear=not away and not map.Visible and not settings.Visible and not inIntro and shot~="film"
- for i=#captionLines,1,-1 do
-  local l=captionLines[i]
-  if os.clock()>=l.expires or mine("Captions")~=true then l.label:Destroy() table.remove(captionLines,i) end
- end
- captions.Visible=not inIntro
  -- Being taken: a clean cutaway, no HUD.
  if taken then clear=false end
  hud.Visible=live and clear
@@ -2161,7 +2118,7 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  gui:SetAttribute("Muffled",Score.hiding)
  gui:SetAttribute("KeeperVision",keeper) -- predator sight itself lives in Graphics.client (Astra)
  gui:SetAttribute("Toast",note.Visible and news.Text or "")
- local tipText=live and (playing or down) and not keeper and not minimal() and G.tip or nil
+ local tipText=live and (playing or down) and not keeper and not minimal() and mine("GuideOwns")~=true and G.tip or nil
  card.tipLine.Text=tipText and "TIP   "..tipText or ""
  card.tipLine.Visible=tipText~=nil
  goal.Size=U(0,card.w,0,tipText and 100 or 74)

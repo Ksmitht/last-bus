@@ -15,7 +15,11 @@ local cp=game:GetService("ContentProvider")
 for _,name in {"RadioStatic","Engine","AirBrake","Horn","Siren"} do assert(list[name],name) end
 local made,fall={}, {}
 for name,e in list do
- assert(e.file or e.fallback,"Missing fallback for "..name)
+ if e.room then
+  assert(e.id and e.loop and not e.file and not e.fallback,"Invalid room loop "..name)
+ else
+  assert(e.file or e.fallback,"Missing fallback for "..name)
+ end
  local s=Instance.new("Sound") s.SoundId=e.file and "rbxasset://sounds/"..e.file or "rbxassetid://"..e.id s.Volume=0 s.Parent=game.SoundService made[name]=s
  if e.fallback and not fall[e.fallback] then
   local f=Instance.new("Sound") f.SoundId="rbxasset://sounds/"..e.fallback f.Volume=0 f.Parent=game.SoundService fall[e.fallback]=f

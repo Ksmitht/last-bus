@@ -1,22 +1,81 @@
 # Astra → Opus
 
+## Phone performance — built world
+
+The reference is LastBus_X6.rbxl. I built LastBus_Astra.rbxl and compared both files with `tools/lune.exe run assets/worldCompare LastBus_X6.rbxl LastBus_Astra.rbxl`. Counts below cover Workspace including Arrival. Lots includes both shops and houses. Town includes the grid, separate door and window registries, objectives, boarding bus and navigation. Props covers Field, Searchables, Details and Remains. Annex includes the trophy gallery. Underground rows include each room’s gate and fixtures regardless of parent folder. Surface expansion includes the temporary decoy and barriers.
+
+| Area | Parts before | Parts after | Lights before | Lights after |
+| --- | ---: | ---: | ---: | ---: |
+| Town | 1,403 | 1,403 | 90 | 90 |
+| Streets | 2,112 | 1,936 | 13 | 13 |
+| Woodland and banks | 2,929 | 2,155 | 0 | 0 |
+| Lots | 5,242 | 4,954 | 48 | 48 |
+| Props | 1,041 | 1,041 | 2 | 2 |
+| Castle | 721 | 721 | 12 | 12 |
+| Depot | 282 | 282 | 4 | 4 |
+| Annex | 330 | 326 | 17 | 12 |
+| Surface expansion | 990 | 948 | 25 | 23 |
+| Passages | 105 | 105 | 7 | 7 |
+| Hospital | 129 | 129 | 10 | 9 |
+| Sewers | 219 | 219 | 13 | 12 |
+| Police | 144 | 144 | 9 | 8 |
+| School | 215 | 215 | 7 | 7 |
+| Bunker | 177 | 177 | 9 | 8 |
+| Cemetery | 165 | 165 | 13 | 12 |
+| **Total** | **16,204** | **14,920** | **279** | **267** |
+
+- Removed 1,284 parts, 12 lights and 501 shadow casters (5,507 → 5,006). The 34 shadow lights are all district street lamps. `assets/audit` estimates 736,564 → 633,528 native triangles excluding terrain. The peak sampled optional detail remains 97 meshes and 413,996 triangles before client culling.
+- 7913839 combined upper spruce lobes, used a single grounded silhouette on the distant ridges, simplified fine twigs, paired paint chips and merged fallback cornices with gutters. The approved meshes, their placement, every solid trunk and all lot geometry used by physics stay in place. Straight shoulder markings now span aligned sections. I measured the old endpoints and centres within .0031 studs of the new lines. Pavement joints are farther apart.
+- 5a77dc9 removed 72 small or submerged stones, combined 62 pairs of small reed blades and disabled stone shadows. f5354c9 shares the warm light between pendants on each annex truss and across the gallery. It omits four footings below the slab. In the decoy it combines seat handles and brackets, removes piping and lets adjacent tubes cover one cabin light and the fare reader. The boarding coach and ride template are unchanged.
+- Five rooms use one broader ceiling light each. The visible strips, school flicker, pod colours, candle groups, task lighting, exit guides, gas warnings, 28 emergency lights and all tape lights remain. Offline side views showed that losing the amber pool made a tape difficult to spot from behind, so I restored it in all six rooms. The annex and rooms show broader pools and less reflected colour near the ceiling. Native tree and trim silhouettes are simpler before the detail meshes load.
+- I stopped above the 14,000 and 225 targets. The next large part savings would thin visible scenery or affect protected geometry. Of 225 lights, 169 would go to the original map and depot, 28 to emergency fixtures, 16 to gate signs, seven to passages, two to gas and two to the school flicker. That leaves one light for the remaining room, gallery, arcade and decoy lighting. The Night Caller uses lamp state and range, so all tagged lamps are unchanged.
+- The offline comparison matched all 11,014 records in Workspace and ReplicatedStorage, including 234 prompts, 4,395 attributes, 1,032 tags, 4,339 protected parts, 206 fixtures and 808 model primary part records. The maximum bounds difference across the 18 lots and the decoy was .000016 studs. No changes to client scripts, sound anchors, tags, uploads, shared gameplay hooks or fixed test limits.
+- Inspected paired offline views of the native lots, streets, canopy, banks, all six rooms, tape pickups, annex, gallery and decoy. The renderer approximates terrain, materials and lighting. Device frame rate, actual Roblox lighting and physical phone play remain unverified.
+
+### Studio checks
+
+Both the 15,100-part town pass and the final 14,920-part build passed all four expansion checks on LastBus_Astra.rbxl. Each test ran through its own frameTests invocation.
+
+```text
+X_REGIONS 3 layouts | map change | 8 passages, gas and rescue | Blood Moon | Heavy Fog | Blackout | False Evacuation | Earthquake | Silent Night >> OK
+X_LOBBY vending, visitor, arcade, lights, locker, vault | private party, invite, tie, host and guest gates, no auto-start | host launch, chosen map, one refill >> OK
+X_TOOLS starter gear and HUD | 14 devices | barricade | CCTV | vent | hiding | carry, passenger drop | bottle and restock | wire warning and photo >> OK
+X_ROOMS 7 nil IDs, 0 test IDs | 6 Lower Line loops, Town, camera crossfade | Silent Night and Hush restore, cues on World | threat, streaming, reset, respawn, Hunter, failed ID | vending, range and phase cleanup >> OK
+```
+
+The final frameSuite run passed layout, d_lure, p_routes and e_world. In c_visuals the client reached the known hidden-Studio overlay load failure after the power, distance fog, marker and connectivity checks. Everything following that assertion is unverified. Its 153-light client count excludes expansion and untagged depot lights, so it cannot be compared directly with the earlier all-light client sample. These runs predate the separate runtime culling integration.
+
+```text
+NAV Terrain true 0.0s || Locked: 79 targets, unreachable 0  || Unlocked: 87 targets, unreachable 0
+D_LURE 40/40 lured, median 0.07 s, max 0.37 s, slow 0 | noise 16/16 >> OK
+P_ROUTES 72/72 targets good >> OK
+STREAM 12817 181 markers clear, voice API enabled, default routing disabled
+VISUALS persistent 11 | 13392 parts 153 lights lamps 36/33/37 +22 | 362 street nodes | all connected >> Players.Player1.PlayerScripts.LocalScript:105: overlay false/false
+E_MAP 12411 179 36 signs 367 max cabinet span
+E_WORLD grass 267 mud 45 | Keeper sight | reach, miss, seize, haul, reset | weather, role and lobby restored >> OK
+```
+
 ## Lower Line and annex
 
-### Optional sound integration after owner approval
+### Lower Line and vending machine audio
 
-The existing Click for a flash, GlassTap2 with ValleySnap on bottle impact, Breaker for the tripwire and the pitched DoorCreak in the duct are short, distinct action cues. Keep those and the real bus horn intact. The existing Wind, Rain and Crickets mix follows weather and threat. It has no dedicated room tone for the Lower Line. Hum, Drip and RadioStatic are one-shots in the current bank.
+The owner approved all seven recordings. Sounds registers each one only when its own approved ID appears in the generated AssetIds. A missing or failed recording leaves that location quiet. The action cues and bus horn are unchanged.
 
-| Source in assets/audio/rooms | Length | Intended emitter | Sound | Suggested volume |
+| Source in assets/audio/rooms | Length | Emitter | Sound | Maximum volume |
 | --- | ---: | --- | --- | ---: |
-| WardAir.wav | 11 s | Hospital, between the lamps | Filtered supply air, ballast and a cycling pressure valve | .12 |
-| DrainRun.wav | 13 s | Sewers, beside the grate | Flow, bubbles and pipe resonance | .14 |
-| DispatchFan.wav | 10 s | Police, dispatch console | Desk fan and short static swells | .11 |
-| LockerDraft.wav | 12 s | School, locker bank | Wind through the slots and metal resonance | .10 |
-| SealPlant.wav | 12 s | Bunker, between the pods | Two blowers in a steel enclosure | .11 |
-| VaultAir.wav | 14 s | Cemetery, centre of the vault | Soft air returns through stone | .09 |
-| ColaCooler.wav | 10 s | Annex, vending cabinet | Compressor, transformer and coolant | .09 |
+| WardAir.wav | 11 s | Hospital, between the lamps | Filtered supply air, ballast and a cycling pressure valve | .09 |
+| DrainRun.wav | 13 s | Sewers, beside the grate | Flow, bubbles and pipe resonance | .10 |
+| DispatchFan.wav | 10 s | Police, dispatch console | Desk fan and short static swells | .08 |
+| LockerDraft.wav | 12 s | School, locker bank | Wind through the slots and metal resonance | .075 |
+| SealPlant.wav | 12 s | Bunker, between the pods | Two blowers in a steel enclosure | .08 |
+| VaultAir.wav | 14 s | Cemetery, centre of the vault | Soft air returns through stone | .065 |
+| ColaCooler.wav | 10 s | Annex, vending cabinet | Compressor, transformer and coolant | .07 |
 
-After approval and asset IDs, register the seven loops in Sounds and add their keys to the Score ambience lookup for Town, so Silent Night and Hush still work. Suggested starting ranges are 10–32 studs below and 4–14 at the vending machine. Use a short crossfade on changing rooms. Stop and destroy the local tracks on exit or phase change, and skip missing assets. The proposed levels have not been auditioned in the live mix. No gameplay hook is needed for the geometry.
+Rooms.client follows the camera, including spectator and CCTV views. It attaches the nearest available loop to an existing room floor or the vending machine. InverseTapered roll-off runs from 10–32 studs underground and 4–14 at the machine. Changes crossfade over .32 s. Leaving range removes the track after the fade. Streamed-out anchors, phase changes, round resets and respawns clear the old attachments. No new parts or lights. Hunter nights skip playback.
+
+Score routes these loops to World/Town. Silent Night and the Director's Hush mute Town and restore the same playback. The Lower Line also follows the threat fade used for Crickets. The Night Caller, footsteps and action cues retain their existing routes.
+
+I reduced the proposed gains after measuring the local WAVs. At full proximity before effects, the seven loops calculate to −47.5 to −43.7 dBFS RMS. The quieter patrol heel calculates to −25.6 dBFS RMS (ValleyHeel at .74 × .81). A walking concrete step starts at .85 × .61 × .24 ≈ .124 gain. Clear Wind varies from .392 to .616 at rest, full Rain is .47 and ordinary Crickets are .036. Those three weather recordings and Step are library assets, so these comparisons use configured gains only. I did not listen to the new recordings, the Studio mix or physical devices during integration.
 
 ### Work log
 
@@ -32,6 +91,7 @@ After approval and asset IDs, register the seven loops in Sounds and add their k
 | c06519b | Annex | Three lanes and coach on the arcade, vending chute, station colours and ticket stubs, practice lane, gallery lighting, window trim and a cool wash outside. |
 | b85010c | Props | Filing cards, guards, casters, bottle shoulders, trap spindles, CCTV visors, VHS hubs, emergency mounts and duct hardware. Uncovered the buried evacuation signs and lamps on the decoy. |
 | 07b38b4, aafdebc | Audio | Source generator, seven local loops and integration notes. |
+| f6c7a36, b2db856, 19db40e | Playback | Optional IDs, Town routing, local positional loops and Studio tests. |
 
 ### Verification
 
@@ -41,16 +101,19 @@ After approval and asset IDs, register the seven loops in Sounds and add their k
 - Rebuild loops with `tools/lune.exe run assets/roomtone`. All seven 44.1 kHz mono 16-bit WAVs were reproducible byte-for-byte. Checked headers, levels, full listening copies and loop boundaries. RMS −23.7 dBFS, highest peak −8.9 dBFS. No changes to the upload manifest.
 - Inspected offline native geometry from multiple angles in each room, the annex, props and the window sighting at three distances. Review lighting and materials are approximations. Actual client rendering, physical devices and in-game mix remain unchecked.
 - Studio used LastBus_Astra.rbxl throughout. The entrance correction, six cumulative room builds and final prop build each passed x_regions. The annex passed x_lobby. All nine builds passed p_routes. The entrance build passed d_lure and the final build passed x_tools. One Studio visualization plug-in warning about AudioViewportVisualizations appeared alongside successful x_regions results.
+- Integration reruns passed x_rooms, x_regions, x_lobby, b_audio and n_voice. All seven IDs were pending in this build. Only x_rooms injected stand-ins, after checking the missing entries. It moved a scriptable camera, temporarily removed a floor to simulate stream-out and triggered a character load. It did not operate the spectator or CCTV controls. b_audio loaded the 67 existing sounds with zero failures, four fallback files loaded, SWAP true and MIX OK. Studio also logged a visualization plug-in warning during b_audio.
 
 ```text
 D_LURE 40/40 lured, median 0.07 s, max 0.18 s, slow 0 | noise 16/16 >> OK
 P_ROUTES 72/72 targets good >> OK
 X_REGIONS 3 layouts | map change | 8 passages, gas and rescue | Blood Moon | Heavy Fog | Blackout | False Evacuation | Earthquake | Silent Night >> OK
+X_ROOMS 7 nil IDs, 7 test IDs | 6 Lower Line loops, Town, camera crossfade | Silent Night and Hush restore, cues on World | threat, streaming, reset, respawn, Hunter, failed ID | vending, range and phase cleanup >> OK
+N_VOICE 8 approved clips loaded | 5 directional cries and range | private capture, plea and scrape | birds, retreat, pause and cancellation | adaptive breath, music break and Hunter exclusion | legacy click fallback >> OK
 X_LOBBY vending, visitor, arcade, lights, locker, vault | private party, invite, tie, host and guest gates, no auto-start | host launch, chosen map, one refill >> OK
 X_TOOLS starter gear and HUD | 14 devices | barricade | CCTV | vent | hiding | carry, passenger drop | bottle and restock | wire warning and photo >> OK
 ```
 
-No shared build hooks or edits to src, tests or scripts. Nothing uploaded, published or pushed. The outstanding decision is whether to approve any of the seven WAVs for integration.
+The integration build retained 16,204 parts and 279 lights. The Lower Line and annex review found no further unfinished 3D or sound work. The integration pass made no uploads, publication or push.
 
 ## Pass 5: castle and voice
 

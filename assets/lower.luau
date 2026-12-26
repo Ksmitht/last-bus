@@ -78,7 +78,7 @@ return function(k)
   local tint=hues[i]
   local finish=finishes[i]
   s(b,"Floor",0,-.5,0,48,1,42,i==1 and "839890" or "4a4743",floors[i])
-  s(b,"Ceiling",0,15.5,0,48,1,42,iron,"Concrete")
+  local ceiling=s(b,"Ceiling",0,15.5,0,48,1,42,iron,"Concrete")
   for j,d in {0,pi/2,pi,-pi/2} do
    local a=({-1,-1,1,1})[j]
    local horiz=j%2==0
@@ -103,10 +103,13 @@ return function(k)
   gate(outer,i,addresses[i][3],true)
   if i==2 then for _,a in {-1,1} do gate(outer*C(15*a,0,0),a<0 and 7 or 8,addresses[a<0 and 7 or 8][3],true) end end
   l(box(room,cf*yaw(side<0 and pi or 0))("Name",0,12.8,17.7,18,2.59,.39,ink),"0"..i.."    /    "..name:upper(),tint)
+  -- Keep the two emitting strips visible. Only the school animates them
+  -- independently. Elsewhere share the fill and keep local task lighting.
+  if i~=4 then light(ceiling,tint,i==1 and 1.65 or i==6 and 1.32 or 3.75,35) end
   for _,a in {-1,1} do
    b("Rib",a*12,14.42,0,.66,.97,41,ink)
    local lamp=b(i==4 and "SchoolTube" or "Strip",a*12,13.8,0,.86,.25,6,tint,"Neon")
-   light(lamp,tint,i==1 and 1.06 or i==6 and .86 or 2.46,29)
+   if i==4 then light(lamp,tint,2.46,29) end
    k.emergency(cf*C(a*12,13.76,5),true)
   end
   local tx,tz=-14,-side*12
@@ -121,6 +124,7 @@ return function(k)
   end
   v("Flap",0,.58,-.18,2.45,.21,.13,"30363d","Plastic")
   l(v("Sticker",0,.09,-.224,.98,.64,.07,cream),"VHS  0"..i,ink)
+  -- From the side or back the warm pool is the only cue to the tape.
   light(v("Record",0,-.42,-.23,1.72,.09,.04,red,"Neon"),gold,.72,8)
   local function cabinet(folder,kind,title,x,y,front)
    local pivot=cf*C(x,0,y)*yaw(front or 0)

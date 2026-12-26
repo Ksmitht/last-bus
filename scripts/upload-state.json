@@ -90,6 +90,36 @@
       "type": "Audio",
       "updated": "2026-12-24T06:28:45.633086100+00:00"
     },
+    "Audio:4c92f4a3061ca616fca624daca110726d9c098f1bf6fbb2666dc56160d3b1169": {
+      "assetId": "83874446346260",
+      "file": "assets/audio/rooms/LockerDraft.wav",
+      "hash": "4c92f4a3061ca616fca624daca110726d9c098f1bf6fbb2666dc56160d3b1169",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "LockerDraft",
+      "names": [
+        "LockerDraft"
+      ],
+      "operationId": "d454bb85-b155-44ac-b1a3-bcacc30b20e7",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-26T13:17:05.631285+00:00"
+    },
+    "Audio:4eb0e5becb9403675bc2789d513a86b72e31c2c1e8f92f46274bb123709c227c": {
+      "assetId": "102563762357265",
+      "file": "assets/audio/rooms/WardAir.wav",
+      "hash": "4eb0e5becb9403675bc2789d513a86b72e31c2c1e8f92f46274bb123709c227c",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "WardAir",
+      "names": [
+        "WardAir"
+      ],
+      "operationId": "3b278ce7-55d4-48e5-a819-b85da98797f7",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-26T13:17:05.957223+00:00"
+    },
     "Audio:5814aec0aa2adc55dd859af5363506586aa84d026e427f1d4dd66680400544e3": {
       "assetId": "109891544630844",
       "file": "assets/audio/CallerScratch.wav",
@@ -149,6 +179,21 @@
       "state": "uploaded",
       "type": "Audio",
       "updated": "2026-12-24T06:28:45.033044100+00:00"
+    },
+    "Audio:81907b0f1891bca0e432274d50f3bf69d2bb2a820759d5a66c7b7f96862087c3": {
+      "assetId": "100867699149158",
+      "file": "assets/audio/rooms/SealPlant.wav",
+      "hash": "81907b0f1891bca0e432274d50f3bf69d2bb2a820759d5a66c7b7f96862087c3",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "SealPlant",
+      "names": [
+        "SealPlant"
+      ],
+      "operationId": "df7d99a0-dd43-4948-b106-4eaf2087a0d9",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-26T13:17:04.291404300+00:00"
     },
     "Audio:835dd6b3a9cc406933d06e640c632a429b3626ba89ad48c77b315d232b5b1457": {
       "assetId": "136475461547121",
@@ -240,6 +285,21 @@
       "type": "Audio",
       "updated": "2026-12-24T06:28:44.416986900+00:00"
     },
+    "Audio:b70b5f903b4ede86dd8e3cea5e26a25123825c5c36f7f187d005b16d85b1c619": {
+      "assetId": "81094210269738",
+      "file": "assets/audio/rooms/DrainRun.wav",
+      "hash": "b70b5f903b4ede86dd8e3cea5e26a25123825c5c36f7f187d005b16d85b1c619",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "DrainRun",
+      "names": [
+        "DrainRun"
+      ],
+      "operationId": "3030b682-390c-44ba-bd28-e189617d8769",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-26T13:17:05.325077700+00:00"
+    },
     "Audio:c729a4e82cdd79297d6880b89e3f08f655cbd61d0070015bf060b91b197c47db": {
       "assetId": "130664329314814",
       "file": "assets/audio/CallerHelp.wav",
@@ -269,6 +329,51 @@
       "state": "uploaded",
       "type": "Audio",
       "updated": "2026-12-20T21:36:25.534668800+00:00"
+    },
+    "Audio:e10c01f884075bf5ad594136afcee8b49f614a33b2afee2e6f47b679bda9bf49": {
+      "assetId": "102693176308977",
+      "file": "assets/audio/rooms/ColaCooler.wav",
+      "hash": "e10c01f884075bf5ad594136afcee8b49f614a33b2afee2e6f47b679bda9bf49",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "ColaCooler",
+      "names": [
+        "ColaCooler"
+      ],
+      "operationId": "4704529a-32db-4f2d-b71a-6ab0becf0635",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-26T13:17:04.000153300+00:00"
+    },
+    "Audio:e8823345f6d3cceda8fc5989c492b49d7b81bea75e2f8466dd6274a1625f96ac": {
+      "assetId": "83018777996959",
+      "file": "assets/audio/rooms/DispatchFan.wav",
+      "hash": "e8823345f6d3cceda8fc5989c492b49d7b81bea75e2f8466dd6274a1625f96ac",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "DispatchFan",
+      "names": [
+        "DispatchFan"
+      ],
+      "operationId": "b4e09bb4-1254-4f21-8d12-4bcb27827b14",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-26T13:17:05.020991600+00:00"
+    },
+    "Audio:f850cae728035a46adb5af0b89de8080c1dd9bf0868eb147d1f6fb0e0fc410c4": {
+      "assetId": "139446673666843",
+      "file": "assets/audio/rooms/VaultAir.wav",
+      "hash": "f850cae728035a46adb5af0b89de8080c1dd9bf0868eb147d1f6fb0e0fc410c4",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "VaultAir",
+      "names": [
+        "VaultAir"
+      ],
+      "operationId": "77866888-dc93-45ae-8d70-b70464c3c366",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-26T13:17:04.696230100+00:00"
     },
     "Audio:fd4512a8d64a659c4fc78899c297af2820e913f8c85ccbaff4f9ba8cbe234d2c": {
       "assetId": "125297647191437",

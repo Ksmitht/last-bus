@@ -169,6 +169,8 @@ function Power.start(env)
   item.lamp.PointLight.Brightness=spec.brightness*(item.glow or 0)
  end
  function act.update(dt)
+  -- Nothing of this can be seen or heard from the Lower Line. It carries on where it was when you come up.
+  if env.eye.Y< -100 then return end
   local now=os.clock()
   if now>=nextRank then
    nextRank=now+.4

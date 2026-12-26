@@ -319,6 +319,13 @@ local function arrange(hud,screen)
   end
  end
  block(size.X/2-50,size.Y/2-50,100,100)
+ local guide=me.PlayerGui:FindFirstChild("LastBusGuide") -- the first-night prompt
+ if guide and guide.Enabled then
+  local o=guide.Prompt
+  local a=o.AbsolutePosition-origin
+  block(a.X,a.Y,o.AbsoluteSize.X,o.AbsoluteSize.Y)
+  table.insert(ys,a.Y+o.AbsoluteSize.Y+8)
+ end
  local xs={16}
  local other=me.PlayerGui:FindFirstChild("LastBusSupplies")
  local row=other and other:FindFirstChild("Tray")

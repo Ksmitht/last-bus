@@ -191,6 +191,13 @@ local function arrange(hud,screen)
   local a=goal.AbsolutePosition
   if a.X<16+width*s then top=math.max(top,a.Y-screen.AbsolutePosition.Y+goal.AbsoluteSize.Y+8) end
  end
+ -- The first-night prompt (FirstNight.client) keeps its place; the row steps below it.
+ local guide=me.PlayerGui:FindFirstChild("LastBusGuide")
+ if guide and guide.Enabled then
+  local a=guide.Prompt.AbsolutePosition-screen.AbsolutePosition
+  local bottom=a.Y+guide.Prompt.AbsoluteSize.Y
+  if a.X<24+width*s and a.Y<top+112*s and bottom>top-8 then top=bottom+8 end
+ end
  scale.Scale=s
  tray.Size=U(0,width,0,112)
  tray.Position=U(0,16,0,top)

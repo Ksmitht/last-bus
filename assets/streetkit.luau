@@ -113,9 +113,20 @@ return function(k)
  local bus=k.rep.PolishArt.Coach:Clone()
  bus.Name="FalseBus"
  local pose=point(112,-70)
+ -- The decoy is viewed from the street. Combine the seat grips with
+ -- their brackets and omit the thin piping behind the tinted panes.
+ -- Leave the rideable coach and all evacuation markings intact.
+ local trim={Lug=true,Headrest=true,["Seat leg"]=true,["Hand hold"]=true,Hub=true,Rim=true}
  for _,o in bus:GetDescendants() do
   if o:IsA("BasePart") then
+   if o.Name=="Bracket" or o.Name=="Piping" then o:Destroy() continue end
+   if o.Name=="Hand hold" then
+    o.Size=V(.32,.14,1.49)
+    o.CFrame+=V(.1,0,0)
+   end
+   if o.Parent==bus and trim[o.Name] then o.CastShadow=false end
    o.Anchored=true o.CanTouch=false o.CanCollide=false o.CanQuery=false
+   local x=o.CFrame.X
    o.CFrame=pose*o.CFrame
    if o.Name=="Side route" or o.Name=="Route" then
     o.Lettering.Type.Text=o.Name=="Side route" and "07   /   BRIAR GLEN" or "07   /   EVACUATION"
@@ -124,7 +135,14 @@ return function(k)
     o.Transparency=.61
    elseif o.Name=="Tube" and o:FindFirstChild("Glow") then
     o.Color=rb.Color3.fromHex("b2efdf")
-    o.Glow.Color=o.Color
+    if x==-6 then
+     o.Glow:Destroy()
+    else
+     o.Glow.Color=o.Color
+     if x<10 then o.Glow.Range=15 o.Glow.Brightness=1 end
+    end
+   elseif o.Name=="Validator" then
+    o.Glow:Destroy()
    elseif o.Name=="Sill" or o.Name=="Nose" then
     o.Material=rb.Enum.Material.CorrodedMetal
    end

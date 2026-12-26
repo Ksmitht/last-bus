@@ -28,7 +28,9 @@ local function torchHex(id)
 end
 -- Player settings: saved per player, published as player attributes the clients read.
 local settings={Brightness={kind="number",default=.5},ReduceFlicker={kind="boolean",default=false},Captions={kind="boolean",default=false},
- MinimalGuide={kind="boolean",default=false},SeenGuide={kind="boolean",default=false}}
+ MinimalGuide={kind="boolean",default=false},SeenGuide={kind="boolean",default=false},
+ -- The guided first night (client TourBeats): finished beats as bits, and 0 automatic / 1 skipped / 2 replay.
+ GuideBeats={kind="number",default=0,max=32767,whole=true},GuideMode={kind="number",default=0,max=2,whole=true}}
 Progress.settings=settings
 
 -- Records and entries -------------------------------------------------------------------------------------------
@@ -42,7 +44,7 @@ local function normal(saved)
  if type(rec.Skin)~="string" then rec.Skin="" end
  for k,s in settings do
   if type(rec[k])~=s.kind or rec[k]~=rec[k] then rec[k]=s.default
-  elseif s.kind=="number" then rec[k]=math.clamp(rec[k],0,1) end
+  elseif s.kind=="number" then rec[k]=math.clamp(s.whole and math.floor(rec[k]) or rec[k],0,s.max or 1) end
  end
  rec.Rewards=Rewards.normal(rec.Rewards,rec.TotalEscapes,rec.TotalRescues)
  rec.Batches=type(rec.Batches)=="table" and table.clone(rec.Batches) or {}
@@ -72,6 +74,8 @@ local function publish(p,d)
  p:SetAttribute("Torch",torchHex(d.Torch))
  p:SetAttribute("Skin",d.Skin or "")
  for k in settings do p:SetAttribute(k,d[k]) end
+ -- Nights played to the end; nil until the real save is known (the first-night guide waits for it).
+ p:SetAttribute("NightsPlayed",sessions[p] and sessions[p].loaded and math.max(r.Stats.Nights,d.TotalEscapes) or nil)
  p:SetAttribute("Tickets",r.Tickets)
  p:SetAttribute("SurvivorLevel",(Rewards.level(r.XP)))
  p:SetAttribute("Prestige",r.Prestige)
@@ -269,7 +273,7 @@ function Progress.setting(p,k,v)
  if not d or not s or type(v)~=s.kind then return false end
  if s.kind=="number" then
   if v~=v then return false end
-  v=math.clamp(math.round(v*100)/100,0,1)
+  v=math.clamp(s.whole and math.floor(v) or math.round(v*100)/100,0,s.max or 1)
  end
  if d[k]==v then return true end
  set(p,k,v)

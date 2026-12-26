@@ -816,15 +816,25 @@ local function shell(m,s,hw,hd)
   bottom=V(math.min(bottom.X,p.X),math.min(bottom.Y,p.Y),math.min(bottom.Z,p.Z))
   top=V(math.max(top.X,p.X),math.max(top.Y,p.Y),math.max(top.Z,p.Z))
  end
+ -- Measure the complete kit, including the trim the loaded mesh will supply.
+ -- The distant stand-in uses a single fascia per side and plain corner posts.
  for _,piece in template.pieces do
   local size,frame=piece.size,piece.frame
   for _,x in {-1,1} do for _,y in {-1,1} do for _,z in {-1,1} do
    bounds((frame*(V(x,y,z)*size*.5))*scale)
   end end end
-  if piece.fine then continue end
+  if piece.fine or piece.name=="Plinth" or piece.name=="Capital" or piece.name=="Cornice" or piece.name=="Side cornice" then continue end
+  if piece.name=="Gutter" then
+   frame-=V(0,.115,.405*math.sign(frame.Position.Z))
+   size=V(size.X,.65,1.37)
+  elseif piece.name=="Eaves" then
+   frame-=V(.365*math.sign(frame.Position.X),.1125,0)
+   size=V(1.26,.645,size.Z)
+  end
   local pos=frame.Position*scale
   size*=scale
-  deco(group,piece.name,pos.X,pos.Y,pos.Z,size.X,size.Y,size.Z,colour,"Metal",frame-frame.Position)
+  local trim=deco(group,piece.name,pos.X,pos.Y,pos.Z,size.X,size.Y,size.Z,colour,"Metal",frame-frame.Position)
+  if piece.name=="Gutter" or piece.name=="Eaves" then trim.CastShadow=false end
   if piece.name=="Shoe" then
    local pipe=deco(m,"Rainwater outlet",pos.X,1.16,pos.Z+math.sign(pos.Z)*.68,.37,.17,.4,ink,"Metal")
    pipe:AddTag("Outlet")
@@ -867,9 +877,13 @@ for i,row in sites do
    local face=hd+.528
    local gap=(s and s.fx or 0)+side*3.2
    deco(m,"Damp course",(side*hw+gap)/2,.48,face,hw-side*gap,.9,.04,"292a24","Rock").Transparency=.55
-   for k=1,4 do
-    local h=rng(.4,3)
-    deco(m,"Flaking paint",px-side*k*.29,.6+h/2,face+.034,.26,h,.04,k%2==0 and "635949" or "3f4032","Wood",roll(side*.033)).Transparency=rng(.2,.6)
+   -- Pair neighbouring chips, retaining the two random draws per original
+   -- chip so later site placements and street details keep their seed.
+   for k=1,4,2 do
+    local h,fade=rng(.4,3),rng(.2,.6)
+    local h2,fade2=rng(.4,3),rng(.2,.6)
+    h=(h+h2)*.5
+    deco(m,"Flaking paint",px-side*(k+.5)*.29,.6+h/2,face+.034,.51,h,.04,k==1 and "3f4032" or "635949","Wood",roll(side*.033)).Transparency=(fade+fade2)*.5
    end
    deco(m,"Runoff",px,8.4,face+.02,.37,6.7,.045,"23241e","Concrete").Transparency=.63
   end
@@ -940,6 +954,7 @@ local function road(line,width,offset,cross)
   local bridge=cross and j==4
   local pieces=bridge and 1 or math.ceil((to-from).Magnitude/26)
   local a=from
+  local shoulders={}
   for k=1,pieces do
    sequence+=1
    local q=from:Lerp(to,k/pieces)
@@ -954,7 +969,15 @@ local function road(line,width,offset,cross)
    lane.Reflectance=.19
    table.insert(paving,lane)
    for _,s in {-1,1} do
-    deco(streets,"Shoulder",s*(width*.5-1.2),y+.019,0,.18,.027,length-.3,"aaa591","Concrete")
+    -- Only the paint spans paving joints. Restart on every bend or grade
+    -- change, keeping the stripe above both phases of the .006 camber.
+    local stripe=shoulders[s]
+    if stripe and (stripe.CFrame.LookVector-base.LookVector).Magnitude<.00001 then
+     stripe.Size+=V(0,0,length)
+     stripe.CFrame+=base.LookVector*(length*.5)
+    else
+     shoulders[s]=deco(streets,"Shoulder",s*(width*.5-1.2),.108+offset,0,.18,.027,length-.3,"aaa591","Concrete")
+    end
     if bridge then
      local x=s*(width*.5-.37)
      deco(streets,"Bridge standard",x,4.06,s*18,.38,8.1,.38,"4b5047","Metal")
@@ -1026,22 +1049,27 @@ local function tree(x,z,s,evergreen,distant)
  if evergreen then
   local key=rng(0,1)>.48 and "Spruce1" or "Spruce2"
   local crown=make("Model",woods,key,{ModelStreamingMode=E.ModelStreamingMode.Atomic})
-  local bark=part(m,"Bark",0,5*s,0,15*s,1.34*s,1.34*s,"463b32","Wood",roll(pi/2),distant,"Cylinder")
-  bark.CastShadow=not distant
+  if not distant then
+   part(m,"Bark",0,5*s,0,15*s,1.34*s,1.34*s,"463b32","Wood",roll(pi/2),false,"Cylinder")
+  end
   local green=choose({"283e35","243c34","32483c","1c3732","284438"})
   crown:SetAttribute("Fit",base*cf(0,15.2*s,0))
   crown:SetAttribute("Bounds",V(rng(13,18)*s,32*s,rng(13,18)*s))
   crown:SetAttribute("Finish",hex(green))
   crown:AddTag("ValleyMesh")
-  -- One silhouette on the far ridges, three overlapping boughs along playable paths.
-  -- The full-detail spruce meshes still use the original fit and bounds.
-  local tiers=distant and 1 or 3
-  for k=1,tiers do
-   local f=distant and .56 or (k-.32)/2.68
-   local a=k*2.4
-   local r=(19-14*f)*s
-   local fir=deco(crown,"Fir",math.sin(a)*r*.085,(5+21*f)*s,math.cos(a)*r*.085,r,(distant and 30 or 14)*s,r*.8,green,"LeafyGrass",ang(.14,a,-.13),"Ball")
+  -- The spruce mesh has its own trunk. Outside the perimeter, extend the
+  -- fallback down to the hillside. Inside, retain every solid trunk and
+  -- the original lower bough, combining only the two upper lobes.
+  local function tier(y,h,w,a)
+   local r=w*s
+   local fir=deco(crown,"Fir",math.sin(a)*r*.085,y*s,math.cos(a)*r*.085,r,h*s,r*.8,green,"LeafyGrass",ang(.14,a,-.13),"Ball")
    fir.CastShadow=not distant
+  end
+  if distant then
+   tier(15,33.5,11.16,2.4)
+  else
+   tier(5+21*.68/2.68,14,19-14*.68/2.68,2.4)
+   tier(21.7,22.6,9.17,4.8)
   end
   return
  end
@@ -1055,7 +1083,7 @@ local function tree(x,z,s,evergreen,distant)
    local twig=fork+(out*rng(2,5)+V(0,rng(3,8),0))*s
    beam(m,"Fork",V(0,(6+j)*s,0),fork,.73*s,"39302b")
    beam(m,"Bough",fork,twig,.36*s,"392f2b")
-   beam(m,"Twig",fork:Lerp(twig,.61),twig+V(-out.Z*2,2,out.X*2)*s,.155*s,"3a3633")
+   if j%2==0 then beam(m,"Twig",fork:Lerp(twig,.61),twig+V(-out.Z*2,2,out.X*2)*s,.155*s,"3a3633") end
   end
   beam(m,"Snag",V(0,11*s,0),V(-1,18,1)*s,.63*s,"3b312a")
  end
@@ -1085,7 +1113,7 @@ for i,z in zs do
   base=lot
   for _,s in {-1,1} do
    part(streets,"Sidewalk",0,-.42,s*43,51,1,6,"787775","Concrete")
-   for k=-18,18,9 do deco(streets,"Joint",k,.086,s*43,.07,.018,5.98,steel) end
+   for k=-1,1 do deco(streets,"Joint",k*12.75,.086,s*43,.07,.018,5.98,steel) end
   end
   if i>1 then
    part(streets,"Letterbox",6,1.8,37,.43,3.6,.43,wood,"Wood")
@@ -1185,10 +1213,16 @@ for _,stream in {Land.river,Land.creek} do
    local y=Land.height(x,z)
    base=cf(x,y-.16,z)*yaw(rng(0,6))
    local k=rng(.5,1.6)
-   deco(woods,"Shingle",0,0,0,3.2*k,1.22*k,2.42*k,"555752","Rock",ang(.24,0,-.31),"Ball")
-   if rng(0,1)>.31 then
-    for j=1,3,2 do
-     deco(woods,"Rush",.28*j,1.04*k,0,.34,2.44*k,.27,"645f3a","Grass",ang(.31*j-.54,j,-.21*j),"Wedge")
+   local reeds=rng(0,1)>.31
+   -- Keep each clump in place. Skip submerged stones and small ones
+   -- beneath the reeds. A single broader blade reads at the smallest scale.
+   if y+.8*k>.16 and (not reeds or k>=.96) then
+    deco(woods,"Shingle",0,0,0,3.2*k,1.22*k,2.42*k,"555752","Rock",ang(.24,0,-.31),"Ball").CastShadow=false
+   end
+   if reeds then
+    local small=k<.96
+    for j=1,small and 1 or 3,2 do
+     deco(woods,"Rush",.28*j,1.04*k,0,small and .51 or .34,2.44*k,.27,"645f3a","Grass",ang(.31*j-.54,j,-.21*j),"Wedge")
     end
    end
   end

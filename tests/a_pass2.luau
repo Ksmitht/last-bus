@@ -81,7 +81,7 @@ local ok,err=pcall(function()
  assert(a:GetAttribute("Brightness")==.8 and a:GetAttribute("ReduceFlicker")==true and a:GetAttribute("Captions")==true,"settings attrs")
  local t1=now()+4
  repeat task.wait(.1) until (states[a] and states[a].caption~="" and states[a].caption) or now()>t1
- assert(states[a] and states[a].caption=="[A door creaks — behind you]","caption "..tostring(states[a] and states[a].caption))
+ assert(states[a] and states[a].caption=="A door creaks, behind you","caption "..tostring(states[a] and states[a].caption))
  table.insert(checks,"settings saved (80%, reduce flicker, captions), caption "..states[a].caption)
  -- 3. Battery: half rate until a district has power.
  H.remote(a,"Light",true)
@@ -289,8 +289,11 @@ while task.wait(.2) do
  if me:GetAttribute("Captions")==true and not captioned then
   captioned=true
   local cam=workspace.CurrentCamera
-  gui.Caption:Fire("Door",cam.CFrame.Position-cam.CFrame.LookVector*12)
-  task.wait(.1)
+  local at=cam.CFrame.Position-cam.CFrame.LookVector*12
+  local score=require(game.ReplicatedStorage:WaitForChild("Score"))
+  score.play("DoorCreak",score.at(at)) -- captions need a real sound
+  gui.Caption:Fire("Door",at)
+  task.wait(.2)
  end
  state.caption=gui:GetAttribute("Caption") or ""
  local toast=gui:GetAttribute("Toast") or ""

@@ -448,5 +448,40 @@
     "file": "assets/models/Hackles.glb",
     "name": "Hackles",
     "type": "Mesh"
+  },
+  {
+    "file": "assets/audio/rooms/WardAir.wav",
+    "name": "WardAir",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/rooms/DrainRun.wav",
+    "name": "DrainRun",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/rooms/DispatchFan.wav",
+    "name": "DispatchFan",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/rooms/LockerDraft.wav",
+    "name": "LockerDraft",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/rooms/SealPlant.wav",
+    "name": "SealPlant",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/rooms/VaultAir.wav",
+    "name": "VaultAir",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/rooms/ColaCooler.wav",
+    "name": "ColaCooler",
+    "type": "Audio"
   }
 ]

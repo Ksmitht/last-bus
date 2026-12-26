@@ -2,13 +2,15 @@
 
 Walk into a depot circle to join a group. The first player in is the host. The physical consoles let members vote on the mode and difficulty. Only the host can press **Start round**. Walking out of the circle takes you off that bus.
 
-For a private group, open **Party** outside the circle and invite friends in this depot. Once they accept, walk in first and wait for them to join your circle. Vote for Briar Glen, Floodplain or Quarantine. All three share the same town. Each variant changes which roads and passages are open. The first person to board with a tied choice breaks a tie.
+For a private group, open **Party** outside the circle and invite friends in this depot. **Invite Roblox friends** in the same panel opens Roblox's own invite window for friends who aren't here yet. If one joins this depot while you host a party, they're offered a place in it. Once they accept, walk in first and wait for them to join your circle. Vote for Briar Glen, Floodplain or Quarantine. All three share the same town. Each variant changes which roads and passages are open. The first person to board with a tied choice breaks a tie.
 
 The back wall has a practice fuse box. You can try all four repair games without starting a round. The side kiosks open the Outfitter and Travel Log.
 
 Follow the arcade sign into the annex to play Night Shift, read the journal in the trophy gallery or practice hiding, vaulting and using equipment. The vending machine packs one cola. It restores stamina automatically when you drop below 25.
 
 ## Getting home
+
+On your first Classic night, short tips at the top of the screen walk you through it. Press K or tap **Skip** to turn them off. To see them again, open the guide or the depot's **How to play** card and choose **Replay the tips**. On a controller, both choices are in the guide.
 
 Start with the South Feeder near the bus. Follow the markers to live boxes, fix them, then throw the district relay. Bring back all three districts, climb the castle and carry the key to the bus. Picking up the key starts the 90-second escape. The bus needs the key before the rest of the team can board.
 
@@ -25,6 +27,7 @@ If the Night Caller breaks a window, face the opening and jump to vault through.
 | Map | M | B | Tap Map |
 | Ping for teammates | G | D-pad up | Tap Ping |
 | Read the guide | N | D-pad down | Tap the paper icon |
+| Skip the first-night tips | K | D-pad down, then Skip the tips | Tap Skip |
 | Vault while facing an obstacle | Space | A | Jump |
 | Look behind while sprinting | Hold C | Hold right stick button | Hold Look back |
 | Light a road flare | R | D-pad right | Tap flare |
@@ -41,6 +44,8 @@ If the Night Caller breaks a window, face the opening and jump to vault through.
 Use bottles to draw him away, set a tripwire across a flat path for an early warning, and aim the camera flash to stun him. Restock at supply chests. Close a shop door before pushing a rolling cabinet against it. The cabinet buys time. Use the grille to crawl out through a service duct.
 
 The Night Caller can learn your hiding habits. Holding your breath buys up to six seconds at the cost of stamina. Check the ceiling and doorway before committing to a shop. Keeping a flashlight on his face can provoke him.
+
+Playing muted, or can't hear the game? Turn on **Captions** in Settings. The sounds that matter appear as short lines with a direction, such as "Footsteps, behind you". You only see what you could have heard, so stay alert when it's quiet.
 
 ## After you're caught
 

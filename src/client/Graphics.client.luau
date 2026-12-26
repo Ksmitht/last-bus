@@ -253,6 +253,7 @@ end
 local highlights={}
 local reject=RaycastParams.new()
 reject.RespectCanCollide=true
+local mirrored={} -- fixtures close enough to show in a puddle, from the last pass
 local function specular(eye,low)
  local used=0
  local moon=Lighting:GetMoonDirection()
@@ -266,7 +267,7 @@ local function specular(eye,low)
    local intensity=math.max(0,reflected:Dot(moon))^14*.28
    local tint=Color3.fromRGB(144,179,209)
    local target
-   for lamp,item in fixtures do
+   for lamp,item in mirrored do
     if not item.on or not lamp.Parent then continue end
     local delta=lamp.Position-p.Position
     if delta.Magnitude>43 or delta.Y<2 then continue end
@@ -311,6 +312,7 @@ end
 local nextGrain,accum,closing=0,0,0
 local nextDip,softDip,alarm=0,1,0
 local wasHunter=false
+local under=false
 local function frame(dt)
  local cam=workspace.CurrentCamera
  if not cam then return end
@@ -394,6 +396,15 @@ local function frame(dt)
  end
  wasHunter=hunter
 
+ -- From the Lower Line no street lamp, puddle or tree can be seen. Pick them all up again on the way out,
+ -- without playing the fades you missed.
+ if eye.Y< -100 then
+  if not under then specular(eye,true) end
+  under=true
+  return
+ end
+ local back=under
+ under=false
  local dip=1
  if soft then
   if t>=nextDip then
@@ -405,11 +416,13 @@ local function frame(dt)
  elseif distance<40 then
   dip=rng:NextNumber()<.26 and .035 or rng:NextNumber(.52,.96)
  end
+ table.clear(mirrored)
  for p,item in fixtures do
   local light=item.light
   if not p.Parent or light.Parent~=p then continue end
   local d=(p.Position-eye).Magnitude
-  local gain=fadePower(p,item,soft,dt,d)
+  if d<92 then mirrored[p]=item end -- 49 to the puddle and 43 on to the lamp
+  local gain=fadePower(p,item,soft and not back,dt,d)
   if low then gain*=math.clamp((77-d)/18,0,1) end
   if d<46 then gain*=dip end
   if p.Parent.Name=="Last Bus" and p.Name=="Light" then

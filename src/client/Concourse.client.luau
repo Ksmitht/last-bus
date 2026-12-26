@@ -107,6 +107,8 @@ local function party()
  local list=new("ScrollingFrame",page,{Name="Passengers",Position=px(20,110),Size=px(406,158),
   BorderSizePixel=0,BackgroundColor3=hex("0b161c"),CanvasSize=px(0,0),ScrollBarThickness=5})
  local footer=new("Frame",page,{Position=px(20,280),Size=px(406,46),BackgroundTransparency=1})
+ -- Invite.client puts its button here. The list gives up the space only while there is one.
+ local friends=new("Frame",page,{Name="RobloxFriends",Position=px(20,230),Size=px(406,42),BackgroundTransparency=1,Visible=false})
  local previous
  step=function()
   local hostId=me:GetAttribute("PartyHostId")
@@ -115,7 +117,10 @@ local function party()
   local inviteId=me:GetAttribute("PartyInvite")
   local from=inviteId and Players:GetPlayerByUserId(inviteId)
   local joined,guests={},{}
-  local signature={tostring(hostId),tostring(from),tostring(me:GetAttribute("Bay"))}
+  local outside=(leader or not hostId and not from) and friends:FindFirstChildOfClass("TextButton")~=nil
+  friends.Visible=outside
+  list.Size=px(406,outside and 112 or 158)
+  local signature={tostring(hostId),tostring(from),tostring(me:GetAttribute("Bay")),tostring(outside)}
   for _,p in Players:GetPlayers() do
    if hostId and p:GetAttribute("PartyHostId")==hostId then
     table.insert(joined,p)
@@ -144,7 +149,7 @@ local function party()
     y+=36
    end
    first=button(footer,leader and "Disband party" or "Leave party",0,0,406,46,send("Leave"))
-   if leader and #guests==0 then label(list,"No other riders available for invites.",4,y,390,40,15,mint) y+=40 end
+   if leader and #guests==0 then label(list,"No other riders in this depot are free.",4,y,390,40,15,mint) y+=40 end
    for i,p in guests do
     local b=button(list,"Invite  @"..p.Name,6,y,388,42,send("Invite",p))
     if i==1 then first=b end
@@ -158,7 +163,8 @@ local function party()
    button(footer,"Decline",208,0,198,46,send("Decline",from))
   else
    hint.Text="PRIVATE BUS    /    INVITATION ONLY"
-   label(list,"Invite friends who are in this depot.\n\nThe first circle you enter together stays private until you leave or start.",20,12,366,132,17)
+   label(list,"Invite friends who are in this depot.\n\nThe first circle you enter together stays private until you leave or start.",
+    20,outside and 4 or 12,366,outside and 104 or 132,outside and 16 or 17)
    first=button(footer,"Create private party",0,0,406,46,send("Create"))
   end
   if not hostId then list.CanvasSize=px(0,0) list.CanvasPosition=Vector2.zero end

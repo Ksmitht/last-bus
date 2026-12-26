@@ -106,9 +106,11 @@ end
 local mid=(lo+hi)/2
 local fit=math.min(262/math.max(1,hi.X-lo.X),132/math.max(1,hi.Z-lo.Z))
 local function mapPos(x,z) return U(0,(x-mid.X)*fit,0,(z-mid.Z)*fit-6) end
+-- Several hundred strips of road: drawn the first time the preview shows, and let go when a night starts.
+local streets
 local function road(a,b)
  local d=(b-a)*Vector3.new(1,0,1)
- local f=new("Frame",field,{BackgroundColor3=color("36474e"),BorderSizePixel=0,Size=U(0,d.Magnitude*fit+5,0,5),AnchorPoint=Vector2.new(.5,.5)})
+ local f=new("Frame",streets,{BackgroundColor3=color("36474e"),BorderSizePixel=0,Size=U(0,d.Magnitude*fit+5,0,5),AnchorPoint=Vector2.new(.5,.5)})
  local m=(a+b)/2
  f.Position=mapPos(m.X,m.Z)
  f.Rotation=math.deg(math.atan2(d.Z,d.X))
@@ -144,15 +146,22 @@ if Land then
   end
  end
 end
-if #navPoints>0 then
- for i,a in navPoints do
-  for j=i+1,#navPoints do
-   if ((navPoints[j]-a)*Vector3.new(1,0,1)).Magnitude<=26 then road(a,navPoints[j]) end
+streets=new("Frame",field,{Name="Roads",BackgroundTransparency=1,Size=U(0,0,0,0)})
+local drawn=false
+local function drawRoads(on)
+ if drawn==on then return end
+ drawn=on
+ if not on then streets:ClearAllChildren() return end
+ if #navPoints>0 then
+  for i,a in navPoints do
+   for j=i+1,#navPoints do
+    if ((navPoints[j]-a)*Vector3.new(1,0,1)).Magnitude<=26 then road(a,navPoints[j]) end
+   end
   end
+ else
+  for _,x in {-212,0,212} do road(Vector3.new(x,0,-250),Vector3.new(x,0,250)) end
+  for _,z in {-214,-66,70,214} do road(Vector3.new(-265,0,z),Vector3.new(265,0,z)) end
  end
-else
- for _,x in {-212,0,212} do road(Vector3.new(x,0,-250),Vector3.new(x,0,250)) end
- for _,z in {-214,-66,70,214} do road(Vector3.new(-265,0,z),Vector3.new(265,0,z)) end
 end
 local relays=town:FindFirstChild("Relays") or town:WaitForChild("Relays",10)
 for i,n in {"Market","Juniper","Willow"} do
@@ -451,6 +460,7 @@ local function refresh()
  wasOpen,lastBay=open,bay
  local atStation=me:GetAttribute("ConcourseOpen")~=nil
  screen.Visible=not atStation
+ if night:GetAttribute("Phase")=="Night" and not me:GetAttribute("InDepot") then drawRoads(false) end
  if not open or atStation then
   gui:SetAttribute("CardOpen",atStation)
   modal.Visible=false
@@ -527,6 +537,7 @@ local function refresh()
  note.Visible=not bay
  roster.Visible=bay~=nil
  preview.Visible=not bay
+ if not collapsed and not bay then drawRoads(true) end
  for _,l in riders do l.Text="" end
  local index=0
  local tally={Classic=0,Hunter=0,Normal=0,Nightmare=0}

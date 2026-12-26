@@ -17,16 +17,18 @@ return function(k)
   b("Kick",-43,1.2,a*12.89,38,2.4,.2,ink,"Wood")
   b("Brass",-43,2.4,a*12.77,38,.13,.19,gold)
   for x=-59,-27,8 do
-   b("Pier",x,-6,11*a,2,12,2,iron,"Concrete")
+   -- Only the ends and centre need visible footings beneath the solid slab.
+   if (x+59)%16==0 then b("Pier",x,-6,11*a,2,12,2,iron,"Concrete") end
    b("Post",x,7.75,12.66*a,.51,15.5,.53,iron)
   end
  end
  for x=-56,-29,9 do
-  b("Truss",x,14,0,.43,1,26,iron)
+  -- Each pair of pendants shares a broad warm pool along the truss.
+  k.shade(b("Truss",x,14,0,.43,1,26,iron),"ffdb9a",2.55,21)
   for _,z in {-6,6} do
    b("Cable",x,12.3,z,.09,3,.09,ink)
    b("Reflector",x,10.9,z,.63,2.26,2.26,teal,"Metal",A(0,0,pi/2),"Cylinder")
-   k.shade(b("Opal",x,10.57,z,.42,1.8,1.8,cream,"Neon",A(0,0,pi/2),"Cylinder"),"ffdb9a",1.14,17)
+   b("Opal",x,10.57,z,.42,1.8,1.8,cream,"Neon",A(0,0,pi/2),"Cylinder").CastShadow=false
   end
  end
  for _,z in {3,10} do b("Edge",-42,.027,z,35,.04,.1,gold) end
@@ -81,7 +83,7 @@ return function(k)
   m("Shelf",0,2.66+j,-1.72,3.4,.08,.4,iron)
   for i=-2,2 do
    local x,y=i*.61,3.11+j
-   m("Can",x,y,-1.75,.78,.49,.49,({red,gold,ice})[j+1],"Metal",A(0,0,pi/2),"Cylinder")
+   m("Can",x,y,-1.75,.78,.49,.49,({red,gold,ice})[j+1],"Metal",A(0,0,pi/2),"Cylinder").CastShadow=false
    m("Band",x,y,-1.75,.14,.5,.5,cream,"Metal",A(0,0,pi/2),"Cylinder")
   end
  end
@@ -125,11 +127,11 @@ return function(k)
  l(b("Gallery",-50,9.45,3.5,21,1.58,.4,ink),"THE NIGHT LINE    /    HALL OF RECORDS",gold)
  s(t,"Credenza",0,1.32,0,18,2.64,2.41,ink,"Wood")
  t("Velvet",0,5,.79,18,5.5,.35,"4d2524","Fabric")
- t("Canopy",0,7.97,0,18.62,.55,2.54,"65422d","Wood")
+ k.shade(t("Canopy",0,7.97,0,18.62,.55,2.54,"65422d","Wood"),"ffc677",1.65,11.5)
  t("Welting",0,7.76,-1.28,18.44,.09,.07,gold)
  for _,a in {-1,1} do
   t("Pilaster",a*9,5.06,0,.33,5.74,2.12,"986f41","Wood")
-  k.shade(t("Display lamp",a*4.49,7.62,-.84,7.71,.12,.39,cream,"Neon"),"ffc677",1.18,9)
+  t("Display lamp",a*4.49,7.62,-.84,7.71,.12,.39,cream,"Neon")
  end
  l(t("Collection",0,6.57,.53,15.82,1.16,.18,ink),"BRIAR GLEN     •     HONOUR ROLL",gold)
  for i=1,10 do

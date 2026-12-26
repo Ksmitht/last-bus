@@ -135,6 +135,8 @@ local function place(state)
  end
  local supplies=gui:FindFirstChild("LastBusSupplies")
  local field=gui:FindFirstChild("LastBusField")
+ local guide=gui:FindFirstChild("LastBusGuide") -- the first-night prompt
+ if guide and guide.Enabled then panel(guide.Prompt) end
  if supplies and supplies.Enabled then panel(supplies:FindFirstChild("Tray")) end
  if field and field.Enabled then
   local row=field:FindFirstChild("Row")

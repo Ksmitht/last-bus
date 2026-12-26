@@ -4,7 +4,7 @@ for _,s in game.ServerScriptService:GetChildren() do
  if s:IsA("Script") then s.Enabled=false end
 end
 for _,s in game.StarterPlayer.StarterPlayerScripts:GetChildren() do
- if s:IsA("LocalScript") then s.Enabled=s.Name=="World" or s.Name=="Atmos" or s.Name=="Nightfall" end
+ if s:IsA("LocalScript") then s.Enabled=s.Name=="World" or s.Name=="Atmos" or s.Name=="Nightfall" or s.Name=="Captions" end
 end
 local storage=game.ReplicatedStorage
 local report=Instance.new("RemoteEvent",storage)
