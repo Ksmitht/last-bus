@@ -13,7 +13,11 @@ local seen={}
 local parts,lights,signs,floors,maxDistance=0,0,0,0,0
 local tops={Top=true,Countertop=true,["Counter top"]=true,["Butcher block"]=true,["Case lid"]=true,Bench=true,Mail=true}
 local supports={}
+local expansion=town:FindFirstChild("Expansion")
+local rooms=town:FindFirstChild("Field")
 for _,o in town:GetDescendants() do
+ -- The Lower Line, annex and hidden rooms have their own floors, checked by x_regions, x_lobby and p_routes.
+ if (expansion and o:IsDescendantOf(expansion)) or (rooms and o:IsDescendantOf(rooms)) then continue end
  if o:IsA("BasePart") then
   parts+=1
   if tops[o.Name] then table.insert(supports,o) end
@@ -55,7 +59,7 @@ for _,o in town.Cabinets:GetChildren() do
 end
 for _,name in {"Market star","Aerial","Cistern"} do assert(town.Masts:FindFirstChild(name),name) end
 assert((town.Relays.Juniper.Position-town.Relays.Willow.Position).Magnitude>120,"bunched relays")
-assert(parts<14000 and lights<170,"town budget")
+assert(parts<14000 and lights<190,"town budget "..parts.."/"..lights)
 print("E_MAP",parts,lights,signs,"signs",math.ceil(maxDistance),"max cabinet span")
 for _,s in game.ServerScriptService:GetChildren() do
  if s:IsA("Script") then s.Enabled=s.Name=="Terrain" end

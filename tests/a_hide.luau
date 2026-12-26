@@ -3,7 +3,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",6) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local runner=Instance.new("Script")
 runner.Name="TestRunner"
 runner.Source=[=[
@@ -19,13 +19,6 @@ end
 task.delay(170,function() finish("timeout") end)
 repeat task.wait() until H.ready
 assert(H.waitTerrain(60) or workspace:GetAttribute("TerrainReady")==nil,"TerrainReady not set within 60 s")
--- Hold the lobby open until both clients have joined.
-task.spawn(function()
- while not H.active() do
-  if H.night:GetAttribute("Phase")=="Lobby" and #game:GetService("Players"):GetPlayers()<2 then H.night:SetAttribute("Ends",H.now()+3) end
-  task.wait(.2)
- end
-end)
 local ok,err=pcall(function()
  local crew,town,night,ai,now,playRoot=H.crew,H.town,H.night,H.ai,H.now,H.playRoot
  -- Street points from town.Nav (shared map marks) instead of fixed coordinates.
@@ -58,6 +51,7 @@ local ok,err=pcall(function()
   for _,a in nav do if flat(a,p)>=lo then return a end end
   error("no street point "..lo.." from "..tostring(p))
  end
+ H.startRound(2)
  repeat task.wait(.2) until H.active() and #Players:GetPlayers()>=2
  local a,b=unpack(Players:GetPlayers())
  assert(playRoot(a) and playRoot(b),"two players did not spawn")
@@ -78,7 +72,8 @@ local ok,err=pcall(function()
  crew[b].noise=0 b:SetAttribute("Noise",0)
  ai:rest(now(),-1)
  ai:step(now(),.05)
- assert(ai.state=="Hunt" and ai.target==a,"loud target: "..tostring(ai.state).." "..tostring(ai.target))
+ assert(ai.state=="Stare" and ai.target==a,"loud target: "..tostring(ai.state).." "..tostring(ai.target))
+ ai:hunt(now(),a,31,ai.token.Position) -- skip the stare: the redirect below is about the chase
  assert(a:GetAttribute("Noise")>=.9,"noise attr")
  crew[a].noise=0 a:SetAttribute("Noise",0)
  local T,Bn=pair(12,18)

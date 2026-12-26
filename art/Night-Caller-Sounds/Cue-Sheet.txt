@@ -1,0 +1,38 @@
+THE NIGHT CALLER   /   Creature voice tests
+
+Listen first
+Night-Caller-Encounter.mp3 is a staged stereo example with ambience from the game's Studio playtest. The six individual files are 48 kHz mono PCM WAV effects. The game uses those six recordings plus a voice lure and a window scrape. The stereo demo is for listening only.
+
+Cue sheet
+00.48    01 Hollow Call      A distant two-part cry. Reserve it for the real monster. Leave space after the second note.
+05.05    02 Jaw Clicks       Play from the creature when it stops to listen nearby. The same rhythm starts cue 04.
+06.37    03 Outside the Door One breath through the wall when he is close and out of sight. Keep it quiet.
+08.89    04 Eyes on You      A held stare. Cut the sound early if he loses sight. Leave a beat of silence before the rush.
+12.54    05 Break Into a Run One attack cry when the chase actually starts. Let the player hear the footsteps afterward.
+15.38    02 Jaw Clicks       The same pair of clicks, a little higher and closer to the right.
+17.08    06 Last Breath      Play to the caught player as the flashlight dies. Keep the group capture cue separate.
+
+Mix notes
+The game plays each recorded cue once at its source with directional captions. The final breath is local to the player being caught. The previous layered performances remain available if the recordings fail to load.
+
+Game assets
+The numbered WAVs correspond in order to CallerHollow, CallerJaw, CallerDoor, CallerEyes, CallerRun and CallerLast in assets/audio. The same folder contains CallerHelp and CallerScratch. The two new recordings were made with Sound for this game, using the Tess voice for “Help me!” and isolated glass foley for the scrape. Both were levelled and converted to mono. The glass scrape starts after the first window taps.
+
+Source recordings
+The following Freesound pages listed the recordings under CC0. These demos use excerpts of the high-quality MP3 previews, trimmed, retuned, filtered and layered. Cues 01 and 05 also use a synthesized vocal tone. The playtest mix in the MP3 is separate from these sources.
+
+jesssican — Monster 5     (01, 03, 04, 05, 06)
+https://freesound.org/people/jesssican/sounds/855088/
+rydra_wong — Monster heavy breathing and moaning     (01, 03, 04, 05, 06)
+https://freesound.org/people/rydra_wong/sounds/624592/
+Zrte — Monster breathing.wav     (01)
+https://freesound.org/people/Zrte/sounds/470900/
+JoeyCorlett — Mouth Clicking     (02, 04, 06)
+https://freesound.org/people/JoeyCorlett/sounds/208822/
+michael_grinnell — Alien Clicks.wav     (02, 04)
+https://freesound.org/people/michael_grinnell/sounds/512472/
+mchekic — MONSTER BREATH.wav     (03, 05, 06)
+https://freesound.org/people/mchekic/sounds/321984/
+
+https://creativecommons.org/publicdomain/zero/1.0/
+https://create.roblox.com/docs/audio/assets

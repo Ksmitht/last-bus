@@ -22,7 +22,7 @@ local rep=game:GetService("ReplicatedStorage")
 local player=game:GetService("StarterPlayer")
 local scripts=make("StarterPlayerScripts",player,"StarterPlayerScripts")
 player.CameraMode=E.CameraMode.LockFirstPerson
-player.CharacterWalkSpeed=13
+player.CharacterWalkSpeed=15
 player.EnableMouseLockOption=false
 local lighting=game:GetService("Lighting")
 lighting.TimeOfDay="02:42:00"
@@ -70,17 +70,35 @@ local keysF=persistent("Keys")
 local keySpotsF=folder(town,"KeySpots")
 local walkiesF=persistent("Walkies")
 local bus=persistent("Last Bus")
+local opening=require("./assets/opening")(rep,persistent("Searchables"),make)
+local details,field=persistent("Details"),persistent("Field")
 local function hex(code) return R(tonumber(code:sub(1,2),16),tonumber(code:sub(3,4),16),tonumber(code:sub(5,6),16)) end
 local ink,steel,ivory,wood,oak,amber,mint,red="222733","515965","e9dbba","734c38","aa7850","ffb258","7fffe1","bd4639"
 local ids=require("./src/shared/AssetIds")
 local materials=game:GetService("MaterialService")
 local prototypes=folder(rep,"ValleyArt")
+-- Roblox centres imported parts. Preserve each sculpt's authored pivot in
+-- joint space and its size in studs, independently of the import units.
+for _,key in {"Gaunt","Deltoid","Radius","Throat","Canid","Umber","Dentition","Digits","Onyx","Paw","Cowl","Mantle","Hackles"} do
+ local bytes=fs.readFile("assets/models/"..key..".glb")
+ local length=string.unpack("<I4",bytes,13)
+ local bounds=require("@lune/serde").decode("json",bytes:sub(21,20+length)).accessors[1]
+ local lo,hi=V(table.unpack(bounds.min)),V(table.unpack(bounds.max))
+ prototypes:SetAttribute("Centre"..key,(hi+lo)*.5)
+ prototypes:SetAttribute("Size"..key,hi-lo)
+end
 local variants={}
 local function maps(key)
  if ids[key.."Color"] and ids[key.."Normal"] and ids[key.."Roughness"] and ids.Dielectric then
   return {ColorMap=ids[key.."Color"],NormalMap=ids[key.."Normal"],RoughnessMap=ids[key.."Roughness"],MetalnessMap=ids.Dielectric}
  end
  return nil
+end
+-- Mesh-only finishes do not need a second texture pack for tiled Parts.
+local finishes=folder(prototypes,"Finishes")
+for _,name in {"Fieldstone","Dermis","Pelt"} do
+ local data=maps(name)
+ if data then make("SurfaceAppearance",finishes,name,data) end
 end
 for name,info in {
  Asphalt={"Asphalt",13},Brick={"Brick",11},Concrete={"Concrete",15},Bark={"Wood",8},
@@ -180,6 +198,7 @@ local function door(x,z,dir,site,y,lock)
   deco(m,"Padlock",2.2,3.6,.5,.5,.62,.22,"c9a24a","Metal")
  end
  base=save
+ return m
 end
 local function window(par,x,z,dir,site,shop,y)
  local save=base
@@ -187,8 +206,13 @@ local function window(par,x,z,dir,site,shop,y)
  local pane=part(glass,site,0,5.6,0,10,6.2,.16,"9ebdce","SmoothPlastic")
  pane.Transparency=.77
  pane.Reflectance=.18
- deco(par,"Meeting rail",0,shop and 7.1 or 5.64,.16,9.95,.18,.24,shop and steel or ivory,"Wood")
- deco(par,"Mullion",0,5.6,.15,.16,6.09,.22,shop and steel or ivory,"Wood")
+ -- Upper windows have divided lights. Downstairs a single pane can break cleanly out of the surround.
+ if (y or 0)>6 then
+  deco(par,"Meeting rail",0,5.64,.16,9.95,.18,.24,ivory,"Wood")
+  deco(par,"Mullion",0,5.6,.15,.16,6.09,.22,ivory,"Wood")
+ else
+  deco(par,"Transom",0,8.44,.16,9.95,.19,.24,shop and steel or ivory,"Wood")
+ end
  deco(par,"Drip cap",0,9,.26,11.19,.13,1.18,"8c8874","Metal",ang(.09,0,0))
  pane.CastShadow=false
  if (y or 0)>6 then pane:SetAttribute("Upper",true) end
@@ -197,7 +221,11 @@ local function window(par,x,z,dir,site,shop,y)
   deco(par,"Sill",0,5.6+a*3.13,0,10.7,.42,1.16,ivory,"Wood")
   if not shop then
    deco(par,"Shutter",a*6.34,5.65,.52,1.87,6.6,.3,ink,"WoodPlanks")
-   if (y or 0)<6 then deco(par,"Drape",a*4.21,5.69,-.67,1.31,6.42,.24,"ac7255","Fabric") end
+   if (y or 0)<6 then
+    local dynamic=a==1 and math.abs(dir)<.01
+    local p=deco(dynamic and details or par,dynamic and "Curtain" or "Drape",a*4.21,5.69,-.67,1.31,6.42,.24,"ac7255","Fabric")
+    if dynamic then zone(p,site:find("Willow") and 3 or 2) end
+   end
   end
  end
  base=save
@@ -216,7 +244,7 @@ local function electricity(parent,site,x,z,i,relay,y)
  for j=-1,1 do deco(p,"Fuse",x+j*.8,4.1+y,z+.75,.48,1.54,.21,ivory,"Metal") end
  deco(p,"Band",x,4.03+y,z+.88,2.1,.45,.08,red,"Plastic")
  sign(deco(p,"Tag",x,2.4+y,z+.72,3.12,.7,.14,ink),relay and "RELAY" or "FUSES",ivory).LightInfluence=.12
- prompt(p,relay and "Energize" or "Repair",site,relay and 3 or 2.1,8).Enabled=false
+ prompt(p,relay and "Energize" or "Repair",site,relay and 3 or .2,8).Enabled=false
  return p
 end
 local sites={{"FABLE BOOKS","MOTH CAFE","REEL CINEMA","NIGHT OWL","ROSE FLORAL","VINYL 45"},{"11 Juniper","13 Juniper","15 Juniper","17 Juniper","19 Juniper","21 Juniper"},{"2 Willow","4 Willow","6 Willow","8 Willow","10 Willow","12 Willow"}}
@@ -439,8 +467,12 @@ local function shopInterior(m,j,col,site)
   box(m,"Till slip",-11+k*.25,4.217+k*.025,5.7,.57,.024,1.26,ivory,"SmoothPlastic")
  end
  for _,side in {-1,1} do
-  box(m,"Drawer",-12+side*2.95,2.28,6.7,5.54,2.37,.17,oak)
-  box(m,"Pull",-12+side*2.95,3,6.86,1.54,.18,.22,amber,"Metal")
+  if side==1 then
+   opening.drawer(site,base*cf(-12+side*2.95,2.28,6.7))
+  else
+   box(m,"Drawer",-12+side*2.95,2.28,6.7,5.54,2.37,.17,oak)
+   box(m,"Pull",-12+side*2.95,3,6.86,1.54,.18,.22,amber,"Metal")
+  end
  end
  shelf(m,-12.5,-18.7)
  wardrobe(m,-19.4,-18.3,yaw(pi),0,"4a4f55","Stock closet")
@@ -515,6 +547,7 @@ local function shop(m,i,j,site,col)
  part(m,"Parapet",0,14.6,0,46,4.66,42,col,"Brick")
  deco(m,"Cornice",0,17,0,47,.7,43,ivory,"Concrete")
  local fascia=deco(m,"Fascia",0,14.36,21.53,42,4.2,1,ink,"Metal")
+ zone(deco(details,"ShopLight",0,16.4,22.08,41.7,.19,.22,j%2==0 and mint or amber,"Glass"),i)
  sign(fascia,site,j%2==0 and mint or amber)
  lamp(fascia,j%2==0 and mint or amber,1.6,18,i)
  for k=-7,7,2 do
@@ -529,7 +562,8 @@ local function shop(m,i,j,site,col)
  part(m,"Front path",0,-.31,30,7,1,20,"908d86","Concrete")
  part(m,"Back path",0,-.33,-30,6,1,20,"817b73","Concrete")
  shopInterior(m,j,col,site)
- electricity(boxes,site,8.2,-18.6,i,false):SetAttribute("Lot",base.Position)
+ -- The record shop's old circuit now runs to the south feeder at the bus approach.
+ if site~="VINYL 45" then electricity(boxes,site,8.2,-18.6,i,false):SetAttribute("Lot",base.Position) end
  if j==2 or j==5 or j==6 then
   -- Alley dumpster behind the block: an outdoor hiding place.
   local p=hideSpot("Dumpster",14,2.3,-28,7,4.6,4,"2f5246","DiamondPlate",nil,1.3)
@@ -631,6 +665,16 @@ local function house(m,i,j,site,col)
  end
  seat(m,-hw+9,math.max(hd-16,3.6),choose({"64736b","995f4c","41556b"}),fy)
  tableTop(m,-hw+9,hd-9.5,site,fy)
+ -- Against the inside of the front wall, away from the stairs and the door swing.
+ local storageX=fx>0 and -1 or 6.5
+ if s.two then
+  opening.fridge(site,base*cf(storageX,fl,hd-2.9)*yaw(pi))
+ else
+  opening.cabinet(site,base*cf(storageX,fl+2.95,hd-1.62)*yaw(pi))
+  -- In split kitchens the partition is close to the island. Open toward the wider rear aisle.
+  local face=s.layout=="split" and yaw(pi) or cf()
+  opening.drawer(site,base*cf(hw-7,fl+2.1,-6.5)*face*cf(0,0,1.85))
+ end
  if s.two then
   part(m,"Counter",hw-4.5,fl+1.85,-hd+1.8,6,3.7,2.6,oak,"WoodPlanks")
   box(m,"Counter top",hw-4.5,fl+3.8,-hd+1.8,6.4,.3,2.9,ivory,"Marble")
@@ -749,12 +793,18 @@ local function house(m,i,j,site,col)
   deco(m,"Scarecrow coat",side*(hw-4),4.3,-hd-8,2,2.6,1,"5b6b3a","Fabric")
   deco(m,"Scarecrow hat",side*(hw-4),6.9,-hd-8,1.8,.6,1.8,ink,"Fabric")
  elseif s.yard=="trampoline" then
-  deco(m,"Trampoline",side*(hw-7),2.2,-hd-8,.35,9,9,ink,"Fabric",roll(pi/2),"Cylinder")
-  deco(m,"Trampoline rim",side*(hw-7),2.1,-hd-8,.5,9.6,9.6,"3d6fa1","Plastic",roll(pi/2),"Cylinder")
+  -- Keep the service cabinet and its approach clear on the other side of the rear walk.
+  local tx=-side*(hw-7)
+  deco(m,"Trampoline",tx,2.2,-hd-8,.35,9,9,ink,"Fabric",roll(pi/2),"Cylinder")
+  deco(m,"Trampoline rim",tx,2.1,-hd-8,.5,9.6,9.6,"3d6fa1","Plastic",roll(pi/2),"Cylinder")
+  for _,a in {-1,1} do for _,b in {-1,1} do
+   deco(m,"Trampoline foot",tx+a*3,1,-hd-8+b*3,.19,2,.19,steel,"Metal")
+  end end
  end
  for k=0,1 do part(m,"Trash can",-side*(hw+2.4),1.6,-hd+3+k*2.6,2,3.2,2,choose({"3f4a44","2b3445"}),"Metal") end
 end
 local shells=require("./assets/architecture")
+local masonry=require("./assets/stoneLots")
 local function shell(m,s,hw,hd)
  local key=if not s then "Mercantile" elseif s.two then "Foursquare" elseif s.roof=="gable" then "GlenGable" else "GlenCottage"
  local template=shells[key]
@@ -794,6 +844,7 @@ for i,row in sites do
   local s=houseSpecs[site]
   local hw=s and s.w/2 or 22
   local hd=s and s.d/2 or 20
+  opening.polish.lot(field,details,base,site,i,j,hw,hd,s)
   -- Emergency placards stay legible without district power. Put one at
   -- each entrance so an upstairs cabinet isn't a dead end from the alley.
   for _,side in {-1,1} do
@@ -804,10 +855,12 @@ for i,row in sites do
    local plate=deco(m,"Fuse guide",x,y,side*(hd+edge),5.7,.92,.18,ink,"Metal")
    if not overhang then deco(m,"Mount",x,y,side*(hd+.6),4.8,.68,.25,steel,"Metal") end
    local msg=s and s.upper and "FUSES   /   UPSTAIRS" or "FUSES   /   REAR"
+   if site=="VINYL 45" then msg="SUPPLIES   /   TILL" end
    sign(plate,msg,amber,side==1 and "Back" or "Front").LightInfluence=.04
   end
   part(m,"Foundation",0,-1.1,0,hw*2+.36,2.18,hd*2+.36,"68645b","Concrete")
   shell(m,s,hw,hd)
+  masonry(m,base,s,hw,hd)
   -- Rain stains around trim, chips exposing old layers at the foot of each facade.
   for _,side in {-1,1} do
    local px=side*(hw-1.54)
@@ -834,6 +887,14 @@ local function marker(parent,name,pos)
 end
 local stop=Land.point(-50,234)
 local spawnAt=Land.point(-26,180)
+do
+ -- The first amber box faces the spawn aisle, between a tree and the path behind 6 Willow.
+ base=cf(Land.point(-38,171))*yaw(.58)
+ opening.feeder(base)
+ local panel=electricity(boxes,"South Feeder",0,0,1,false)
+ panel:SetAttribute("Lot",base.Position)
+ base=cf()
+end
 marker(marks,"PlayerSpawn",spawnAt+V(0,3.4,0))
 marker(marks,"KeeperStart",Land.point(-232,40)+V(0,3.1,0))
 marker(marks,"BusStop",stop+V(18,3.1,-13))
@@ -927,6 +988,7 @@ end
 for _,line in rows do road(line,23,0,true) end
 for i,line in avenues do road(line,i==2 and 11 or 21,.015) end
 for _,line in Land.spurs do road(line,16,.035) end
+require("./assets/castle")(town,part,make,marker,lamp,Land)
 for _,u in {-144,-80,80,144} do
  for i,z in zs do
   local x=u+Land.shift(z)
@@ -971,12 +1033,14 @@ local function tree(x,z,s,evergreen,distant)
   crown:SetAttribute("Bounds",V(rng(13,18)*s,32*s,rng(13,18)*s))
   crown:SetAttribute("Finish",hex(green))
   crown:AddTag("ValleyMesh")
-  local tiers=distant and 3 or 5
+  -- One silhouette on the far ridges, three overlapping boughs along playable paths.
+  -- The full-detail spruce meshes still use the original fit and bounds.
+  local tiers=distant and 1 or 3
   for k=1,tiers do
-   local f=k/tiers
+   local f=distant and .56 or (k-.32)/2.68
    local a=k*2.4
    local r=(19-14*f)*s
-   local fir=deco(crown,"Fir",math.sin(a)*r*.085,(5+21*f)*s,math.cos(a)*r*.085,r,(distant and 15 or 11)*s,r*.8,green,"LeafyGrass",ang(.19,a,-.22),"Ball")
+   local fir=deco(crown,"Fir",math.sin(a)*r*.085,(5+21*f)*s,math.cos(a)*r*.085,r,(distant and 30 or 14)*s,r*.8,green,"LeafyGrass",ang(.14,a,-.13),"Ball")
    fir.CastShadow=not distant
   end
   return
@@ -1062,9 +1126,11 @@ for i,line in rows do
   local _,a=along(line,p.X,"X")
   base=cf(p)*yaw(a-pi/2)
   for k=-4,4 do deco(streets,"Crosswalk",j==6 and -16 or 16,.16,k*2.56,5.5,.043,1.2,"968f7d","Concrete") end
-  deco(streets,"Street post",-15,5,-15,.3,10,.3,steel,"Metal")
+  -- The south curb keeps the Willow sign out of the shot looking north from the bus.
+  local curb=i==4 and j==3 and 15 or -15
+  deco(streets,"Street post",-15,5,curb,.3,10,.3,steel,"Metal")
   local name=({"NORTH RIDGE","MARKET ST","JUNIPER RD","WILLOW ST"})[i]
-  local blade=deco(streets,"Street blade",-15,9.2,-15,8.5,1.69,.32,"26403b","Metal")
+  local blade=deco(streets,"Street blade",-15,9.2,curb,8.5,1.69,.32,"26403b","Metal")
   sign(blade,name,ivory)
   sign(blade,name,ivory,"Front")
  end
@@ -1121,8 +1187,8 @@ for _,stream in {Land.river,Land.creek} do
    local k=rng(.5,1.6)
    deco(woods,"Shingle",0,0,0,3.2*k,1.22*k,2.42*k,"555752","Rock",ang(.24,0,-.31),"Ball")
    if rng(0,1)>.31 then
-    for j=1,3 do
-     deco(woods,"Rush",.28*j,1.04*k,0,.25,2.44*k,.22,"645f3a","Grass",ang(.31*j-.54,j,-.21*j),"Wedge")
+    for j=1,3,2 do
+     deco(woods,"Rush",.28*j,1.04*k,0,.34,2.44*k,.27,"645f3a","Grass",ang(.31*j-.54,j,-.21*j),"Wedge")
     end
    end
   end
@@ -1296,6 +1362,7 @@ base=cf(stop)
 local yellow="d39236"
 local body=part(bus,"Coach",0,3.38,0,42,4.96,11,yellow,"Metal")
 bus.PrimaryPart=body
+opening.parked(bus,base)
 part(bus,"Cabin",0,8.21,0,42,5.1,11,"213548","Glass")
 deco(bus,"Roof",0,10.88,0,42.5,.62,11.54,ivory,"Metal")
 for _,a in {-1,1} do
@@ -1316,31 +1383,30 @@ part(streets,"Stop",26,6,228,.5,12,.5,steel,"Metal")
 sign(deco(streets,"Stop sign",26,10.8,228,6.4,4.61,.48,"215967","Metal"),"BUS   07",ivory,"Front")
 lamp(deco(streets,"Bus beacon",26,13.5,228,1.1,1.1,1.1,mint,"Neon"),mint,1.7,15)
 -- Depot waiting room: everyone gathers here during the lobby, looking out at Route 07.
-base=cf(Land.point(56,238))
+-- Set the platform above the crown of the curved roadway and the rising ground behind it.
+base=cf(69,6.8,235)
 local lobby=persistent("Lobby")
-part(lobby,"Floor",0,.15,0,30,.3,16,"5d554c","WoodPlanks")
-for _,a in {-1,1} do
- part(lobby,"Wall",a*15.5,6,0,1,12,18,"3f5a5a","Brick")
- part(lobby,"Wall",a*10.5,6,-8.5,9,12,1,"3f5a5a","Brick")
+part(lobby,"Floor",0,.15,0,48,.3,26,"524c45","WoodPlanks")
+-- A flush neon rim around each boarding bay. The server uses the outer discs as the join volumes.
+do
+ local bays=folder(lobby,"Bays")
+ for i,tint in {mint,amber} do
+  local x=(i*2-3)*6.3
+  local pad=deco(bays,tostring(i),x,.321,-2.9,.04,8.4,8.4,tint,"Neon",roll(pi/2),"Cylinder")
+  deco(pad,"Inlay",x,.353,-2.9,.04,7.92,7.92,"203037","Metal",roll(pi/2),"Cylinder")
+  for side=-1,1,2 do
+   deco(pad,"Chevron",x+side*.48,.39,-.42,1.18,.04,.18,tint,"Neon",yaw(-side*.53))
+  end
+  local panel=deco(pad,"Board",x,8.8,-8.3,8,2.1,.24,ink,"Metal")
+  deco(pad,"Stripe",x,9.9,-8.3,8,.1,.25,tint,"Neon")
+  local face=sign(panel,"BAY 0"..i.."   •   WALK IN",tint)
+  face.LightInfluence=.1
+  face.MaxDistance=28
+ end
 end
-part(lobby,"Wall",0,6,8.5,32,12,1,"3f5a5a","Brick")
-part(lobby,"Sill",0,1.5,-8.5,12,3,1,"3f5a5a","Brick")
-part(lobby,"Header",0,10.5,-8.5,12,3,1,"3f5a5a","Brick")
-local pane=part(lobby,"Glass",0,6,-8.5,12,6,.2,"9ebdce","SmoothPlastic")
-pane.Transparency=.7
-part(lobby,"Roof",0,12.3,0,33,.6,19,ink,"Slate")
-for _,a in {-1,1} do
- part(lobby,"Bench",a*8,1.2,5.8,10,1.8,2.6,wood,"WoodPlanks")
- deco(lobby,"Bench back",a*8,3,7.2,10,2.2,.4,wood,"Wood")
-end
-sign(part(lobby,"Timetable",0,7.5,7.9,10,3.2,.3,ink,"Metal"),"ROUTE 07   •   LAST DEPARTURE 00:40",amber,"Front")
-part(lobby,"Vending machine",-13,3.6,-2,2.8,7,3,"7a2e2e","Metal")
-lamp(deco(lobby,"Vending glow",-11.55,4.4,-2,.1,4,2.2,"ffd7a1","Neon"),amber,.45,8)
-deco(lobby,"Chain",0,10.74,0,.1,2.48,.1,ink,"Metal")
-deco(lobby,"Chimney",0,9.31,0,.24,1.47,1.47,ink,"Metal",roll(pi/2),"Cylinder")
-lamp(deco(lobby,"Oil lamp",0,8.56,0,.94,1.38,.94,"ffe9ba","Neon",nil,"Ball"),"ffd9a0",2.8,29)
-deco(lobby,"Reservoir",0,7.84,0,.39,1.28,1.28,"775235","Metal",roll(pi/2),"Cylinder")
-sign(deco(lobby,"Depot sign",0,13.8,-8.8,16,2.4,.4,ink,"Metal"),"BRIAR GLEN DEPOT",ivory,"Front")
+opening.polish.terminal(lobby,base,lamp)
+opening.polish.expedition(field,Land)
+require("./assets/expansion")(town,rep,persistent("Expansion"),make,sign,Land)
 base=cf()
 
 -- Pickups ------------------------------------------------------------------------------------------------------
@@ -1381,6 +1447,41 @@ end
 -- Walkie-talkies: four, one per area of town.
 for _,c in {surfaces["NIGHT OWL"][1]*cf(1.6,0,0),surfaces["11 Juniper"][#surfaces["11 Juniper"]],surfaces["10 Willow"][#surfaces["10 Willow"]],cemeterySpot} do
  pickup(walkiesF,"Walkie-talkie",c*cf(0,.75,0),V(.7,1.5,.4),"3d5a46","Neon","Take walkie","Walkie-talkie")
+end
+
+-- Castle gameplay hookups (pass 5, lead): Astra's castle (town.Castle) leaves invisible Slots. Each RoomDoor / KeyDoor
+-- gets a door like the houses' (town.Doors, Panel attr Room) plus a Bolt prompt used from inside the room; BusKey gets
+-- the bus key (Persistent "Bus Key" model, so the HUD guide can find it from anywhere).
+do
+ local castle=town:FindFirstChild("Castle")
+ local slots=castle and castle:FindFirstChild("Slots")
+ if slots then
+  local keyModel=persistent("Bus Key")
+  for _,slot in slots:GetChildren() do
+   local kind=slot.Name
+   if kind=="RoomDoor" or kind=="KeyDoor" then
+    local room=slot:GetAttribute("Room") or "Room"
+    local save=base
+    base=slot.CFrame
+    local m=door(0,0,0,room,0)
+    base=save
+    local panel=m.Panel
+    panel:SetAttribute("Room",room)
+    panel:SetAttribute("Floor",slot:GetAttribute("Floor") or 1)
+    if kind=="KeyDoor" then panel:SetAttribute("KeyRoom",true) end
+    -- The bolt: iron bar on the room side.
+    local bar=make("Part",m,"Bolt bar",{Anchored=true,CanCollide=false,CanQuery=false,CanTouch=false,Size=V(1.6,.22,.22),
+     CFrame=slot.CFrame*cf(-1.4,4.9,-.36),Color=hex("3b3f44"),Material=E.Material.Metal})
+    bar:SetAttribute("Bar",true)
+    make("ProximityPrompt",panel,"Bolt",{ObjectText=room,ActionText="Bolt door",MaxActivationDistance=7,HoldDuration=.15,
+     RequiresLineOfSight=false,KeyboardKeyCode=E.KeyCode.F,GamepadKeyCode=E.KeyCode.ButtonY,UIOffset=rb.Vector2.new(0,60)})
+   elseif kind=="BusKey" then
+    local k=pickup(keyModel,"Bus key",slot.CFrame*cf(0,.2,0),V(1.9,.28,.7),"ffd36b","Neon","Take bus key","Bus key")
+    make("PointLight",k,"Glint",{Color=hex("ffd36b"),Range=9,Brightness=1.2,Shadows=false})
+    k:SetAttribute("Home",slot.CFrame*cf(0,.2,0))
+   end
+  end
+ end
 end
 
 make("SpawnLocation",world,"Arrival",{Anchored=true,Size=V(6,1,6),CFrame=cf(spawnAt+V(0,-.46,7)),Transparency=1,CanCollide=false,Duration=0,Neutral=true})

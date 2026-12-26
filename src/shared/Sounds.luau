@@ -1,8 +1,43 @@
 -- Roblox Creator Store audio. ProSoundEffects / APMOfficial and two synthetic
 -- "hello" effects from ulobby and snatyjks. Verify each client asset in b_audio.
 -- fallback = bundled rbxasset://sounds file (fpitch/fvolume) used when an id fails, so the night is never silent.
+-- fpulse = the fallback loops and pulses that many times a second until its caller stops it (it stands in for a long recording).
 -- pitch is the base PlaybackSpeed; Score multiplies it for melodic use. min/max = 3D roll-off distances.
+local ids=require(script.Parent:WaitForChild("AssetIds"))
+-- Complete, single-take monster cues. The score retains its old layered
+-- performances for ids that have yet to clear moderation or fail to load.
+local function caller(name,volume,near,far,backup)
+ local uri=rawget(ids,"Caller"..name)
+ local id=type(uri)=="string" and tonumber(uri:match("^rbxassetid://([1-9]%d+)$"))
+ if not id then return nil end
+ return {id=id,volume=volume,min=near,max=far,fallback=backup}
+end
+local function valley(name,volume,file,pitch)
+ local uri=rawget(ids,"Valley"..name)
+ local id=type(uri)=="string" and tonumber(uri:match("^rbxassetid://([1-9]%d+)$"))
+ if not id then return {file=file,volume=volume,pitch=pitch} end
+ return {id=id,volume=volume,fallback=file,fpitch=pitch}
+end
 return {
+ CallerHollow = caller("Hollow",.91,35,665,"action_falling.ogg"),
+ CallerJaw = caller("Jaw",.94,15,69,"action_footsteps_plastic.mp3"),
+ CallerDoor = caller("Door",.75,12,42,"action_falling.ogg"),
+ CallerEyes = caller("Eyes",.91,25,99,"action_falling.ogg"),
+ CallerRun = caller("Run",.64,32,340,"action_get_up.mp3"),
+ CallerLast = caller("Last",.53,8,25,"action_falling.ogg"),
+ CallerHelp = caller("Help",1.25,32,150,"action_get_up.mp3"),
+ CallerScratch = caller("Scratch",1.12,19,70,"action_footsteps_plastic.mp3"),
+	ValleyWail = valley("Wail",.54,"action_falling.ogg",.58),
+	ValleyScream = valley("Scream",.49,"action_get_up.mp3",1.17),
+	ValleyKnock = valley("Knock",.92,"action_jump_land.mp3",.78),
+	ValleySnap = valley("Snap",1,"action_footsteps_plastic.mp3",1.52),
+	ValleyPulse = valley("Pulse",.48,"action_get_up.mp3",.91),
+	ValleyPlea = valley("Plea",.79,"action_falling.ogg",.49),
+	ValleyBawl = valley("Bawl",.74,"action_get_up.mp3",.68),
+	ValleyChoke = valley("Choke",.94,"action_falling.ogg",.67),
+	ValleyHeel = valley("Heel",.89,"action_jump_land.mp3",.65),
+	ValleyBolt = valley("Bolt",.66,"action_footsteps_plastic.mp3",.73),
+	ValleyArc = valley("Arc",1,"action_jump_land.mp3",1.26),
 	Splash = { file = "impact_water.mp3", volume = .54, min = 12, max = 68, pitch = 1.22 },
 	Wade = { file = "action_swim.mp3", volume = .36, min = 9, max = 46, pitch = 1.36 },
 	Drip = { file = "impact_water.mp3", volume = .14, min = 5, max = 25, pitch = 2.6 },
@@ -44,7 +79,7 @@ return {
 	Exhale = { id = 9113586144, volume = 0.35, fallback = "action_get_up.mp3", fpitch = 0.5, fvolume = 0.3 },
 	Rustle = { id = 9113384698, volume = 0.6, fallback = "action_get_up.mp3", fpitch = 0.8, fvolume = 0.6 },
 	Phone = { id = 9119968085, volume = 0.8, fallback = "action_jump_land.mp3", fpitch = 1.5, fvolume = 0.6, min = 12, max = 140 },
-	Alarm = { id = 9113719289, volume = 0.6, fallback = "action_jump_land.mp3", fpitch = 2, fvolume = 0.5, min = 20, max = 260 },
+	Alarm = { id = 9113719289, volume = 0.6, fallback = "action_falling.ogg", fpitch = 2.4, fvolume = 0.7, fpulse = 2.2, min = 20, max = 260 },
 	Dog = { id = 9113955086, volume = 0.8, fallback = "action_jump_land.mp3", fpitch = 2, fvolume = 0.6, min = 16, max = 220 },
 	Howl = { id = 9113954299, volume = 0.62, min = 40, max = 400, fallback = "action_falling.ogg", fpitch = 0.49 },
 	Lamp = { id = 9116212544, volume = 0.8, fallback = "action_jump_land.mp3", fpitch = 2.2, fvolume = 0.8, min = 10, max = 120 },

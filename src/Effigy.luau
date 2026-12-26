@@ -14,8 +14,6 @@ local score=require(storage:WaitForChild("Score"))
 local config=require(storage:WaitForChild("Config"))
 local players=game:GetService("Players")
 local shiny=art:FindFirstChild("Hide")
-local geometry={}
-local meshKeys={Cranium="Calvarium",Bridge="Nasal",Overcoat="Thorax",Biceps="Flexor",Calf="Shank",Hook="Claw"}
 local function group() return {} end
 local function piece(g,name,offset,w,h,d,color,material,shape)
  local p=Instance.new("Part")
@@ -37,45 +35,11 @@ local function piece(g,name,offset,w,h,d,color,material,shape)
  local i=#parts+1
  parts[i]=p
  g[i]=offset
- if meshKeys[name] then geometry[i]=meshKeys[name] end
  return i
 end
--- Resolve late assets between appearances. Keep the native rig on failed
--- fetches, including while any mesh is in moderation.
-local function install(prototype)
- if not prototype:IsA("MeshPart") then return end
- local good=true
- local ok=pcall(function()
-  game:GetService("ContentProvider"):PreloadAsync({prototype},function(_,status)
-   if status~=Enum.AssetFetchStatus.Success then good=false end
-  end)
- end)
- if not ok or not good then return end
- while body.Parent do task.wait(.4) end
- for i,key in geometry do
-  if key~=prototype.Name then continue end
-  local old=parts[i]
-  local mesh=prototype:Clone()
-  mesh.Name=old.Name
-  mesh.Size=old.Size
-  mesh.Color=old.Color
-  mesh.Material=old.Material
-  mesh.Reflectance=old.Reflectance
-  mesh.CastShadow=old.CastShadow
-  if key=="Thorax" then mesh.Size=V(2.73,3.59,1.26) end
-  if shiny and mesh.Material==wet then
-   local coat=shiny:Clone()
-   coat.Color=old.Color
-   coat.Parent=mesh
-  end
-  mesh.Transparency=old.Transparency
-  mesh.Parent=body
-  parts[i]=mesh
-  old:Destroy()
- end
-end
-local function pose(g,frame)
- for i,offset in g do frames[i]=frame*offset end
+local function pose(g,frame,output)
+ local target=output or frames
+ for i,offset in g do target[i]=frame*offset end
 end
 local function rod(g,a,b,r,color,name)
  local v=b-a
@@ -165,8 +129,88 @@ for _,s in {-1,1} do
  piece(l.foot,"Hock",C(0,.11,.16)*A(.48,0,0),.44,.57,.86,hide)
  for j=-1,1 do piece(l.foot,"Toe",C(.15*j,-.1,-.277)*A(0,-.12*j,0),.194,.3,.83,rag) end
 end
-art.ChildAdded:Connect(install)
-for _,o in art:GetChildren() do if o:IsA("MeshPart") then task.spawn(install,o) end end
+-- Keep one pose graph. Only exchange the native stand-in as a whole,
+-- between sightings, after the mesh set and both finishes are resident.
+local function dressCaller()
+ for _,p in parts do p:Destroy() end
+ table.clear(parts)
+ table.clear(frames)
+ trunk,neck,face=group(),group(),group()
+ local function sculpt(g,name,key,finish,color,scale)
+  scale=scale or V(1,1,1)
+  local p=art[key]:Clone()
+  p.Name=name
+  p.Size=art:GetAttribute("Size"..key)*scale
+  p.Color=Color3.fromHex(color or "ffffff")
+  p.Material=wet
+  p.Reflectance=name=="Overcoat" and .1 or 0
+  if finish then
+   local map=art.Finishes[finish]:Clone()
+   map.Color=p.Color
+   map.Parent=p
+  end
+  p.CastShadow=true
+  p.Parent=body
+  local i=#parts+1
+  parts[i]=p
+  -- Raw Roblox glTF meshes have X and Z reversed. Undo the import yaw
+  -- about each mesh's centre, leaving its authored joint offset intact.
+  g[i]=C(art:GetAttribute("Centre"..key)*scale)*A(0,math.pi,0)
+ end
+ sculpt(trunk,"Overcoat","Gaunt","Dermis")
+ sculpt(trunk,"Pelt","Mantle","Pelt")
+ for j=0,3 do
+  piece(trunk,"Vertebra",C(0,.26+j*.18,.583-.017*j),.154,.21,.154,"8e806f")
+ end
+ sculpt(neck,"Nape","Throat","Dermis")
+ sculpt(neck,"Mane","Hackles","Pelt")
+ sculpt(face,"Cranium","Canid","Dermis","e1ded5")
+ sculpt(face,"Socket","Umber",nil,"110f10")
+ sculpt(face,"Teeth","Dentition",nil,"b2a583")
+ sculpt(face,"Hood","Cowl","Pelt")
+ for _,s in {-1,1} do
+  piece(face,"Pinpoint",C(s*.347,.021,-.738),.034,.036,.035,"c8e4c6",Enum.Material.Neon)
+  local l={arm=group(),fore=group(),hand=group(),thigh=group(),shin=group(),hock=group(),foot=group()}
+  limbs[s]=l
+  sculpt(l.arm,"Biceps","Deltoid","Dermis",nil,V(.324,.355,2.55))
+  sculpt(l.fore,"Forearm","Radius","Dermis",nil,V(.234,.238,2.61))
+  sculpt(l.thigh,"Thigh","Deltoid","Dermis",nil,V(.395,.42,2.13))
+  sculpt(l.shin,"Calf","Radius","Dermis",nil,V(.28,.275,1.88))
+  sculpt(l.hock,"Hock","Radius","Dermis",nil,V(.164,.178,1.39))
+  sculpt(l.foot,"Toe","Paw","Dermis","a6a098")
+  sculpt(l.hand,"Palm","Digits","Dermis")
+  sculpt(l.hand,"Hook","Onyx",nil,"282322")
+  rod(l.hand,V(-s*.15,-.08,0),V(-s*.49,-.78,-.23),.15,"968775","Thumb")
+  rod(l.hand,V(-s*.48,-.744,-.21),V(-s*.54,-.93,-.385),.083,"282322","Nail")
+  rod(l.hand,V(-.117,-1.42,-.18),V(.12,-1.45,-.17),.018,"829080","Mucus")
+  l.drop=piece(l.hand,"Droplet",C(-.12,-1.42,-.172),.054,.14,.056,"9aa59a")
+ end
+end
+local function loadCaller()
+ local finishes=art:WaitForChild("Finishes",45)
+ if not finishes then return end
+ local list={}
+ for _,key in {"Gaunt","Deltoid","Radius","Throat","Canid","Umber","Dentition","Digits","Onyx","Paw","Cowl","Mantle","Hackles","Dermis","Pelt"} do
+  local finish=key=="Dermis" or key=="Pelt"
+  if finish then
+   if not rawget(ids,key.."Color") or not rawget(ids,key.."Normal") or not rawget(ids,key.."Roughness") then return end
+  elseif not rawget(ids,key) and not (ids._model and rawget(ids._model,key)) then return end
+  local parent=finish and finishes or art
+  local asset=parent:WaitForChild(key,45)
+  if not asset then return end
+  table.insert(list,asset)
+ end
+ local good=true
+ local ok=pcall(function()
+  game:GetService("ContentProvider"):PreloadAsync(list,function(_,status)
+   if status~=Enum.AssetFetchStatus.Success then good=false end
+  end)
+ end)
+ if not ok or not good then return end
+ while body.Parent do task.wait(.4) end
+ dressCaller()
+end
+task.spawn(loadCaller)
 -- Analytic two-link joints. Project a bend direction onto the plane normal to the reach.
 local function bend(a,b,pole,u,v)
  local delta=b-a
@@ -175,8 +219,8 @@ local function bend(a,b,pole,u,v)
  local along=(d*d+u*u-v*v)/(2*d)
  return a+dir*along+(pole-dir*dir:Dot(pole)).Unit*math.sqrt(math.max(0,u*u-along*along))
 end
-local function segment(g,root,a,b)
- pose(g,root*CFrame.lookAt(a,b,Vector3.xAxis))
+local function segment(g,root,a,b,output)
+ pose(g,root*CFrame.lookAt(a,b,Vector3.xAxis),output)
 end
 -- One cycle covers 8.5 studs. During stance the paw moves back exactly as
 -- far as the root advances, then arcs forward in the recovery phase.
@@ -196,7 +240,7 @@ trace.Parent=workspace
 local rays=RaycastParams.new()
 rays.FilterType=Enum.RaycastFilterType.Include
 rays.RespectCanCollide=true
-local function imprint(foot)
+local function imprint(foot,illuminated)
  local town=workspace:FindFirstChild("Briar Glen")
  if not town then return end
  rays.FilterDescendantsInstances={town,workspace.Terrain}
@@ -227,6 +271,16 @@ local function imprint(foot)
  mark(0,0,.49,.93,0)
  for j=-1,1 do mark(.18*j,-.56,.142,.43-.045*math.abs(j),-.19*j) end
  mark(.064,.66,.16,.87,-.12)
+ if illuminated then
+  -- The same paw in the oil left around his old haunts. The beam script
+  -- controls its lifetime independently of the ordinary wet tracks.
+  for _,p in printModel:GetChildren() do
+   p.Color=Color3.fromRGB(137,198,178)
+   p.Material=Enum.Material.Neon
+   p.Reflectance=0
+  end
+  return printModel
+ end
  printModel.Parent=trace
  table.insert(contacts,{model=printModel,age=0})
  if #contacts>140 then table.remove(contacts,1).model:Destroy() end
@@ -252,24 +306,56 @@ local function smooth(x)
  x=math.clamp(x,0,1)
  return x*x*(3-2*x)
 end
+-- Attention, eased between frames: aim turns the skull toward whoever he has in mind (token attr Focus, a user id),
+-- searches from side to side (Scan), and lean tips him out past the edge he hides behind (Peek, -1 left | 1 right).
+local aim={yaw=0,pitch=0,weight=0,lean=0,low=0}
+local function attend(token,ground,dt)
+ local id=token and token:GetAttribute("Focus")
+ local who=id and players:GetPlayerByUserId(id)
+ local char=who and who.Character
+ local head=char and (char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart"))
+ local yaw,pitch,weight=0,0,0
+ if head then
+  local q=ground:PointToObjectSpace(head.Position)-V(0,8.8-5.4*aim.low,-1.2-1.7*aim.low)
+  yaw=math.clamp(math.atan2(-q.X,-q.Z),-1.3,1.3)
+  pitch=math.clamp(math.atan2(q.Y,math.max(.6,V(q.X,0,q.Z).Magnitude)),-.8,.55)
+  weight=1
+ elseif token and token:GetAttribute("Scan") then
+  local t=os.clock()
+  yaw,pitch,weight=.75*sin(t*1.9)+.18*sin(t*5.3),-.42+.16*sin(t*2.7),1
+ end
+ -- A quick turn when he notices someone, a slow one back.
+ local k=1-exp(-dt*(weight>0 and 11 or 4))
+ aim.yaw+=(yaw-aim.yaw)*k
+ aim.pitch+=(pitch-aim.pitch)*k
+ aim.weight+=(weight-aim.weight)*k
+ local side=token and token:GetAttribute("Peek") or 0
+ aim.lean+=(side-aim.lean)*(1-exp(-dt*(side~=0 and 5 or 13)))
+end
 -- The empty strike opens wide on the rebound. A catch instead turns the
 -- palms in, sinks through the knees and tucks the elbows toward the ribs.
+-- Let him unfold into the ordinary stare instead of snapping upright.
+local prone=0
 local function draw(root,t,distance,low,glass,stamp,act,age,target,weight,victim)
  local strike=act=="Lunge"
  local haul=act=="Drag"
  local seize=act=="Grab"
+ local wince=act=="Flinch" and weight or 0
  local recoil=strike and smooth((age-.22)/.14) or 0
  local gather=seize and smooth(age/.43) or 0
  local drag=haul and weight or 0
  local force=weight*(strike and (1-recoil*.52) or 1)
+ if wince>0 then force=-.62*wince end -- recoils from the light instead of reaching
  low+=(.31-low)*weight
  local stride=distance*(2*math.pi/cycleLength)
  local breath=sin(t*1.34)*.047
  local arc=sin(stride*2)
  local hip=V(0,4.5+breath-low*(2.27+.18*arc),.22+low*1.23)
  hip+=V(0,-force*(.51+.32*gather)-drag*.16*arc,-force*(strike and 1.45 or .62))
+ if prone>0 then hip=hip:Lerp(V(0,.69,1.2),prone) end
  local spine=C(hip)*A(-.17-low*1.1+low*.083*arc-glass*.38,0,low*.085*cos(stride))
  spine*=A(-force*(strike and .46 or .35),force*(.1-.19*gather),drag*.095*cos(stride))
+ if prone>0 then spine=spine:Lerp(C(hip)*A(-1.56,0,.14),prone) end
  pose(trunk,root*spine)
  local nape=spine*V(0,2.71,.05)
  local cycle=t%4.9
@@ -277,8 +363,11 @@ local function draw(root,t,distance,low,glass,stamp,act,age,target,weight,victim
  local tilt=(1-low)*(.17+.12*math.tanh(6*sin(t*.67))+.21*twitch)
  local skull=nape+V(.14*tilt,1.73-1.37*low+breath-.57*glass,-.81-.97*low)
  skull+=V(0,-force*(.64+.31*gather),-.49*force)
+ if prone>0 then skull=skull:Lerp(V(.66,.96,-3.21),prone) twitch*=1-prone end
  pose(neck,root*CFrame.lookAt((nape+skull)/2,skull))
- pose(face,root*C(skull)*A(.045+.25*low+.09*twitch-force*(.21+.32*gather),.056*sin(t*.83)+.13*twitch,tilt-.25*force))
+ local base=(-.133+.36*low)*(1-aim.weight)+aim.pitch
+ pose(face,root*C(skull)*A(0,aim.yaw+.85*wince,0)*A(base+.09*twitch-force*(.21+.32*gather),.056*sin(t*.83)+.13*twitch,
+  tilt*(1-.55*aim.weight)-.25*force+prone*1.23))
  for s,l in limbs do
   local shoulder=spine*V(1.29*s,2.59,-.12)
   local phase=distance+(s==1 and 0 or cycleLength*.5)
@@ -287,6 +376,12 @@ local function draw(root,t,distance,low,glass,stamp,act,age,target,weight,victim
   local wrist=shoulder+V(.28*s,-5.04,-.36)
   wrist=wrist:Lerp(V(1.41*s,.6+lift*1.24,-2.18+reach),low)
   local palm=A(1.14*low,.27*s,s*.07)
+  -- Peeking: the hand on the hidden side holds the edge.
+  local grip=weight==0 and math.max(0,-aim.lean*s) or 0
+  if grip>.03 then
+   wrist=wrist:Lerp(shoulder+V(.35*s,.32,-2.35),grip)
+   palm=palm:Lerp(A(2.5,-.35*s,0),grip)
+  end
   if weight>0 then
    local goal
    if strike then
@@ -294,6 +389,9 @@ local function draw(root,t,distance,low,glass,stamp,act,age,target,weight,victim
    elseif seize then
     goal=V(math.clamp(target.X,-2,2)+s*(1.12-.58*gather),
      math.clamp(target.Y+.55-1.65*gather,1.38,5),math.clamp(target.Z,-6.4,-2.3)+gather*.48)
+   elseif wince>0 then
+    -- Forearms crossed before the eyes, shaking.
+    goal=skull+V(-s*.22+.05*sin(t*31+s),.12+.22*s,-1.35)
    else
     -- A route can veer around a wall. Follow the posed ankles, not the
     -- destination in ActTarget (which is behind the Caller).
@@ -306,20 +404,24 @@ local function draw(root,t,distance,low,glass,stamp,act,age,target,weight,victim
    wrist=wrist:Lerp(goal,weight)
    palm=palm:Lerp(A(strike and 1.48 or .47,s*(strike and .32 or 1.1),-s*(.23+.55*gather)),weight)
   end
-  local elbow=bend(shoulder,wrist,V(.42*s,0,1),2.55,2.61)
+  if prone>0 then wrist=wrist:Lerp(V(2.39*s,.38,-2.42+s*1.53),prone) end
+  local elbow=bend(shoulder,wrist,V((.42+.34*low)*s,.86*low*(1-prone),1),2.55,2.61)
+  if prone>0 then elbow=elbow:Lerp(V(3.65*s,.36,-.56-s*.94),prone) end
   segment(l.arm,root,shoulder,elbow)
   segment(l.fore,root,elbow,wrist)
   pose(l.hand,root*C(wrist)*palm)
   local drip=((t+s*.95)%3.4)/3.4
   local fall=math.max(0,(drip-.82)/.18)
-  frames[l.drop]+=V(0,-drip*.12-fall*fall*2.24,0)
+  frames[l.drop]+=V(0,(-drip*.12-fall*fall*2.24)*(1-prone),0)
   local pelvis=hip+V(.54*s,0,0)
   local ankle=V(s*(.73+.15*low),.25+low*.89*kick,.24+s*.16+low*(1.81+rear))
   if weight>0 then
    local back,rise=contact(-phase)
    ankle=ankle:Lerp(V(.88*s,.25+drag*.65*rise,.53+s*.47+drag*back),weight)
   end
+  if prone>0 then ankle=ankle:Lerp(V(s*1.63,.31,5.79+s*.62),prone) end
   local hock=ankle+V(.04*s,1.16-.23*low,.77+.25*low)
+  if prone>0 then hock=hock:Lerp(ankle+V(-s*.58,.12,-1.17),prone) end
   local knee=bend(pelvis,hock,V(.55*s,.1,-1),2.13,1.88)
   knee=V(knee.X,math.max(.64,knee.Y),knee.Z)
   segment(l.thigh,root,pelvis,knee)
@@ -328,6 +430,57 @@ local function draw(root,t,distance,low,glass,stamp,act,age,target,weight,victim
   local foot=root*C(ankle)*A(0,-s*.18,0)
   pose(l.foot,foot)
   if stamp==s then imprint(foot) end
+ end
+end
+
+-- Route 07 insert. Solve from planted feet up, then pin the hands to the
+-- moving knees. The shoulders counter the alternating hip sway.
+local function dance(root,t,torso,throat,head,legs,output)
+ local beat=t*math.pi*3.6
+ local sway=sin(beat*.5)
+ local pop=sin(beat)+.19*sin(2*beat)
+ local hip=V(.29*sway,3.18+.4*pop,.71+.32*cos(beat-.4))
+ local spine=C(hip)*A(-.97-.17*pop,-.13*sway,.092*sway)
+ pose(torso,root*spine,output)
+ local nape=spine*V(0,2.71,.05)
+ local skull=nape+V(.84,1.17+.12*cos(beat),-1.21)
+ pose(throat,root*CFrame.lookAt((nape+skull)/2,skull),output)
+ pose(head,root*C(skull)*A(-.07,-1.94+.11*sway,-.12+.07*cos(beat)),output)
+ for s,l in legs do
+  local ankle=V(s*1.27,.25,0)
+  local hock=ankle+V(.04*s,1.16,.77)
+  local pelvis=hip+V(.54*s,.11*s*sway,0)
+  local knee=bend(pelvis,hock,V(.58*s,.1,-1),2.13,1.88)
+  segment(l.thigh,root,pelvis,knee,output)
+  segment(l.shin,root,knee,hock,output)
+  segment(l.hock,root,hock,ankle,output)
+  pose(l.foot,root*C(ankle)*A(0,-s*.42,0),output)
+  local shoulder=spine*V(1.29*s,2.59,-.12)
+  local wrist=knee+V(s*.1,.57,-.2)
+  local elbow=bend(shoulder,wrist,V(.49*s,.17,1),2.55,2.61)
+  segment(l.arm,root,shoulder,elbow,output)
+  segment(l.fore,root,elbow,wrist,output)
+  pose(l.hand,root*C(wrist)*A(.18,-.47*s,-.09*s),output)
+ end
+end
+
+local function newDancer(parent)
+ -- Snapshot the active costume. A late preload may replace the gameplay
+ -- groups while this copy is on camera.
+ local torso,throat,head,legs=trunk,neck,face,table.clone(limbs)
+ local copy=Instance.new("Model")
+ copy.Name="The Night Caller"
+ local pieces,output={},{}
+ for i,p in parts do
+  local part=p:Clone()
+  part.Transparency=p.Name=="Mucus" and .32 or 0
+  part.Parent=copy
+  pieces[i]=part
+ end
+ return function(at,t)
+  dance(at,t,torso,throat,head,legs,output)
+  copy.Parent=parent
+  workspace:BulkMoveTo(pieces,output,Enum.BulkMoveMode.FireCFrameChanged)
  end
 end
 
@@ -340,15 +493,16 @@ local function draggedBody(destination)
  end
  return nil
 end
-return function(token,dt)
+local function render(token,dt)
  fade(dt)
  local mode=token and token:GetAttribute("Mode")
  local visible=mode and mode~="Quiet"
  if visible then
-  if not root or (root.Position-token.Position).Magnitude>18 or (mode~=last and (mode=="Glimpse" or last=="Glimpse")) then
+  if not root or (root.Position-token.Position).Magnitude>18 or (mode~=last and (mode=="Glimpse" or last=="Glimpse" or mode=="Ceiling" or last=="Ceiling" or mode=="Sprawl")) then
    root=token.CFrame
    alpha=0
-   low=mode=="Hunt" and 1 or 0
+   prone=mode=="Sprawl" and 1 or 0
+   low=(mode=="Hunt" or mode=="Sprawl" or mode=="Ceiling") and 1 or mode=="Doorway" and .29 or 0
    stride=0
    age=0
    lastPrint=0
@@ -367,11 +521,16 @@ return function(token,dt)
   if alpha<=0 then body.Parent=nil; root=nil; last=nil; return end
  else return end
  local running=mode=="Hunt" or (visible and token:GetAttribute("Walk")==true)
- if visible then low+=((running and 1 or 0)-low)*(1-exp(-dt*(running and 12 or 6))) end
+ if visible then
+  if last~="Sprawl" then prone=math.max(0,prone-dt*1.45) end
+  local crouch=(running or last=="Ceiling") and 1 or last=="Doorway" and .29 or prone
+  low+=(crouch-low)*(1-exp(-dt*(running and 12 or 6)))
+ end
  elapsed+=dt
  -- Limit distant motion, but always sample short fades and fast movement.
  local cam=workspace.CurrentCamera
  if alpha==1 and painted==1 and cam and (cam.CFrame.Position-root.Position).Magnitude>55 and elapsed<1/24 then return end
+ local since=math.min(elapsed,.1)
  elapsed=0
  local glass=last=="Glass" and 1 or 0
  local silhouette=last=="Glimpse"
@@ -395,14 +554,20 @@ return function(token,dt)
  local seconds=at and math.max(0,workspace:GetServerTimeNow()-at) or 0
  local weight=0
  local ground=root*C(0,-3.1-drop-glass*.6,glass*2.27)
+ if last=="Ceiling" then ground=root*C(0,3.1,0)*A(0,0,math.pi) end
+ aim.low=low
+ attend(visible and token or nil,ground,since)
+ if math.abs(aim.lean)>.01 then ground*=C(aim.lean*.2,0,0)*A(0,0,-.2*aim.lean) end
  local target=V(0,3,-4)
- if at and (act=="Lunge" or act=="Grab" or act=="Drag") then
+ if at and (act=="Lunge" or act=="Grab" or act=="Drag" or act=="Flinch") then
   local pos=token:GetAttribute("ActTarget")
   if typeof(pos)=="Vector3" then target=ground:PointToObjectSpace(pos) end
   if act=="Lunge" then
    weight=smooth(seconds/.14)*smooth((config.Lunge.Show-seconds)/.13)
   elseif act=="Grab" then
    weight=smooth((seconds+.055)/.15)*smooth((config.Lunge.Grab-seconds)/.18)
+  elseif act=="Flinch" then
+   weight=smooth(seconds/.13)*smooth(((token:GetAttribute("ActFor") or 1.5)-seconds)/.4)
   else
    if lastAt~=at or not victim or not victim.Parent then victim=draggedBody(pos) end
    weight=smooth(seconds/.19)*smooth((config.Taken.Duration-config.Taken.Hold-seconds)/.24)
@@ -422,10 +587,38 @@ return function(token,dt)
  end
  if act~="Drag" then victim=nil end
  draw(ground,now,stride,low,glass,stamp,act,seconds,target,weight,victim)
- if visible and not silhouette and alpha==1 and cam and (cam.CFrame.Position-root.Position).Magnitude<24 and now>=nextDrop then
+ if visible and not silhouette and last~="Doorway" and last~="Ceiling" and last~="Sprawl" and alpha==1 and cam and (cam.CFrame.Position-root.Position).Magnitude<24 and now>=nextDrop then
   nextDrop=now+3.4
   score.drip(root.Position-V(0,2.95,0))
  end
  if not body.Parent then body.Parent=workspace end
  workspace:BulkMoveTo(parts,frames,Enum.BulkMoveMode.FireCFrameChanged)
 end
+-- A still double, rigged from the same proportions as the real caller.
+-- Pose into a scratch buffer so a local illusion never moves his actual body.
+local function newEcho()
+ local saved,stance,look=frames,prone,aim
+ frames,prone,aim={ },0,{weight=0,pitch=0,yaw=.17,lean=0}
+ draw(C(),0,0,0,0,nil,nil,0,Vector3.zero,0,nil)
+ local poseFrames=frames
+ frames,prone,aim=saved,stance,look
+ local model=Instance.new("Model")
+ model.Name="Afterimage"
+ for i,p in parts do
+  if p.Name~="Mucus" and poseFrames[i] then
+   local copy=p:Clone()
+   copy.CFrame=poseFrames[i]
+   copy.Anchored=true
+   copy.CanTouch=false
+   copy.CanCollide=false
+   copy.CanQuery=false
+   copy.CastShadow=false
+   copy.Transparency=0
+   copy.Parent=model
+  end
+ end
+ model.WorldPivot=C()
+ return model
+end
+return setmetatable({newDancer=newDancer,newEcho=newEcho,glowPrint=function(at) return imprint(at,true) end},
+ {__call=function(_,token,dt) render(token,dt) end})

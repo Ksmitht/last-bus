@@ -125,6 +125,146 @@
     "type": "Image"
   },
   {
+    "file": "assets/tex/FieldstoneColor.png",
+    "name": "FieldstoneColor",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/FieldstoneNormal.png",
+    "name": "FieldstoneNormal",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/FieldstoneRoughness.png",
+    "name": "FieldstoneRoughness",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/DermisColor.png",
+    "name": "DermisColor",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/DermisNormal.png",
+    "name": "DermisNormal",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/DermisRoughness.png",
+    "name": "DermisRoughness",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/PeltColor.png",
+    "name": "PeltColor",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/PeltNormal.png",
+    "name": "PeltNormal",
+    "type": "Image"
+  },
+  {
+    "file": "assets/tex/PeltRoughness.png",
+    "name": "PeltRoughness",
+    "type": "Image"
+  },
+  {
+    "file": "assets/audio/ValleyWail.wav",
+    "name": "ValleyWail",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/ValleyScream.wav",
+    "name": "ValleyScream",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/ValleyKnock.wav",
+    "name": "ValleyKnock",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/ValleySnap.wav",
+    "name": "ValleySnap",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/ValleyPulse.wav",
+    "name": "ValleyPulse",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/ValleyPlea.wav",
+    "name": "ValleyPlea",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/ValleyBawl.wav",
+    "name": "ValleyBawl",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/ValleyChoke.wav",
+    "name": "ValleyChoke",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/ValleyHeel.wav",
+    "name": "ValleyHeel",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/ValleyBolt.wav",
+    "name": "ValleyBolt",
+    "type": "Audio"
+  },
+  {
+    "file": "assets/audio/ValleyArc.wav",
+    "name": "ValleyArc",
+    "type": "Audio"
+  },
+    {
+      "file": "assets/audio/CallerHollow.wav",
+      "name": "CallerHollow",
+      "type": "Audio"
+    },
+    {
+      "file": "assets/audio/CallerJaw.wav",
+      "name": "CallerJaw",
+      "type": "Audio"
+    },
+    {
+      "file": "assets/audio/CallerDoor.wav",
+      "name": "CallerDoor",
+      "type": "Audio"
+    },
+    {
+      "file": "assets/audio/CallerEyes.wav",
+      "name": "CallerEyes",
+      "type": "Audio"
+    },
+    {
+      "file": "assets/audio/CallerRun.wav",
+      "name": "CallerRun",
+      "type": "Audio"
+    },
+    {
+      "file": "assets/audio/CallerLast.wav",
+      "name": "CallerLast",
+      "type": "Audio"
+    },
+    {
+      "file": "assets/audio/CallerHelp.wav",
+      "name": "CallerHelp",
+      "type": "Audio"
+    },
+    {
+      "file": "assets/audio/CallerScratch.wav",
+      "name": "CallerScratch",
+      "type": "Audio"
+    },
+  {
     "file": "assets/models/Thorax.glb",
     "name": "Thorax",
     "type": "Mesh"
@@ -182,6 +322,131 @@
   {
     "file": "assets/models/GlenGable.glb",
     "name": "GlenGable",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/StonePier.glb",
+    "name": "StonePier",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/StoneNarrow.glb",
+    "name": "StoneNarrow",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/StoneSpan.glb",
+    "name": "StoneSpan",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/StoneCourse.glb",
+    "name": "StoneCourse",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/StoneWindow.glb",
+    "name": "StoneWindow",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/StonePortal.glb",
+    "name": "StonePortal",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/StoneCorner.glb",
+    "name": "StoneCorner",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/StoneKeep.glb",
+    "name": "StoneKeep",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/StoneFlags.glb",
+    "name": "StoneFlags",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/StoneCrown.glb",
+    "name": "StoneCrown",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/StoneArch.glb",
+    "name": "StoneArch",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/StoneFlight.glb",
+    "name": "StoneFlight",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Gaunt.glb",
+    "name": "Gaunt",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Deltoid.glb",
+    "name": "Deltoid",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Radius.glb",
+    "name": "Radius",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Throat.glb",
+    "name": "Throat",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Canid.glb",
+    "name": "Canid",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Umber.glb",
+    "name": "Umber",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Dentition.glb",
+    "name": "Dentition",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Digits.glb",
+    "name": "Digits",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Onyx.glb",
+    "name": "Onyx",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Paw.glb",
+    "name": "Paw",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Cowl.glb",
+    "name": "Cowl",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Mantle.glb",
+    "name": "Mantle",
+    "type": "Mesh"
+  },
+  {
+    "file": "assets/models/Hackles.glb",
+    "name": "Hackles",
     "type": "Mesh"
   }
 ]

@@ -1,10 +1,10 @@
--- Lobby waiting room, ready-up shortcut and mode votes, then a Hunter-mode round: one player is the Night Caller,
+-- Lobby circles, host hand-off and mode votes, then a Hunter-mode round: one player is the Night Caller,
 -- strikes (cooldown) and calls a Blackout (lamps die, reveal + cooldown); the round ends with the Keeper's win. Three players, test hook.
 local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",90) cfg:SetAttribute("LobbyAllReady",2) cfg:SetAttribute("Results",3) cfg:SetAttribute("HunterMinPlayers",3) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("HunterMinPlayers",3) cfg:SetAttribute("TownEvents",false)
 local runner=Instance.new("Script")
 runner.Name="TestRunner"
 runner.Source=[=[
@@ -71,32 +71,47 @@ local ok,err=pcall(function()
   end
  until inside==3 or now()>t
  assert(inside==3,"waiting room: "..inside)
- assert(night:GetAttribute("Ends")-now()>20,"lobby too short")
- table.insert(checks,"3 in waiting room")
- -- Votes: leader wins, ties and bad votes stay Classic.
  local a,b,c=ps[1],ps[2],ps[3]
+ local first,second=town.Lobby.Bays["1"],town.Lobby.Bays["2"]
+ local function enter(p,pad)
+  local r=p.Character.HumanoidRootPart
+  r.Anchored=true
+  r.CFrame=CFrame.new(pad.Position+V(0,3,0))
+  task.wait(.25)
+ end
+ for _,p in ps do assert(not p:GetAttribute("Bay"),"spawned in circle") end
+ H.remote(a,"StartRound","1")
+ enter(b,first) enter(a,first) enter(c,second)
+ assert(first:GetAttribute("HostId")==b.UserId and first:GetAttribute("Count")==2,"host by entry order")
+ H.remote(c,"Difficulty","Nightmare")
+ H.remote(a,"StartRound","1")
+ H.remote(b,"StartRound","2")
+ for _,p in ps do H.remote(p,"Ready",true) end
+ task.wait(.4)
+ assert(night:GetAttribute("Phase")=="Lobby" and first:GetAttribute("Difficulty")=="Normal" and second:GetAttribute("Difficulty")=="Nightmare","invalid start or vote leaked")
+ enter(b,floor)
+ assert(first:GetAttribute("HostId")==a.UserId and not b:GetAttribute("Bay"),"host hand-off")
+ H.remote(b,"StartRound","1")
+ enter(b,first) enter(c,first)
+ assert(c:GetAttribute("DiffVote")=="" and second:GetAttribute("Count")==0,"changing circles")
+ table.insert(checks,"3 in depot, host hand-off, isolated votes")
+ -- Votes: leader wins, ties and bad votes stay Classic.
  H.remote(a,"Vote","Hunter")
  task.wait(.5)
- assert(night:GetAttribute("NextMode")=="Hunter","one Hunter vote leads")
+ assert(first:GetAttribute("Mode")=="Hunter","one Hunter vote leads")
  H.remote(b,"Vote","Classic") H.remote(c,"Vote","Classic")
  task.wait(.5)
- assert(night:GetAttribute("NextMode")=="Classic","classic majority")
+ assert(first:GetAttribute("Mode")=="Classic","classic majority")
  H.remote(c,"Vote","Bogus")
  assert(c:GetAttribute("Vote")=="Classic","bogus vote accepted")
  H.remote(b,"Vote","Hunter") H.remote(c,"Vote","Hunter")
  task.wait(.5)
- assert(night:GetAttribute("NextMode")=="Hunter","hunter majority")
+ assert(first:GetAttribute("Mode")=="Hunter","hunter majority")
  table.insert(checks,"votes")
- -- Ready: partial readiness keeps the long countdown; all ready drops it to LobbyAllReady.
- H.remote(a,"Ready",true) H.remote(b,"Ready",true)
- task.wait(.5)
- assert(night:GetAttribute("ReadyCount")==2 and night:GetAttribute("Ends")-now()>10,"partial ready")
- H.remote(c,"Ready","yes")
- assert(not c:GetAttribute("Ready"),"non-boolean ready")
- H.remote(c,"Ready",true)
- task.wait(.5)
- assert(night:GetAttribute("ReadyCount")==3 and night:GetAttribute("Ends")-now()<=2.1,"all ready shortcut")
- table.insert(checks,"ready-up")
+ task.wait(19)
+ assert(night:GetAttribute("Phase")=="Lobby","automatic start")
+ H.remote(a,"StartRound","1")
+ table.insert(checks,"manual start only")
  repeat task.wait(.2) until H.active()
  assert(night:GetAttribute("Mode")=="Hunter","mode "..tostring(night:GetAttribute("Mode")))
  local keeper=H.keeper()
@@ -145,7 +160,7 @@ local ok,err=pcall(function()
  local slow=hum.WalkSpeed
  H.climax()
  task.wait(.3)
- assert(math.abs(slow-14.5*.94)<.05 and math.abs(hum.WalkSpeed/slow-1.1)<.01,"hunter climax speed "..slow.." -> "..hum.WalkSpeed)
+ assert(math.abs(slow-require(game.ReplicatedStorage.Config).Move.KeeperWalk*.94)<.05 and math.abs(hum.WalkSpeed/slow-1.1)<.01,"hunter climax speed "..slow.." -> "..hum.WalkSpeed)
  assert(night:GetAttribute("Climax")==true and not ai.climaxOn,"hunter climax")
  table.insert(checks,string.format("hunter scale .94, Blackout 45 s, Call + cooldown, climax speed %.2f -> %.2f",slow,hum.WalkSpeed))
  -- No prompts for the Night Caller.
@@ -218,6 +233,29 @@ local ok,err=pcall(function()
   assert(s1:GetAttribute("Revealed")==false,"noise reveal did not end")
   table.insert(checks,"reveal on noise")
  end
+ -- Sense: every Sense.Every s each survivor in the open is Sensed for Sense.Show s (and told); never the Night Caller.
+ do
+  local S=require(game.ReplicatedStorage.Config).Sense
+  local t0=night:GetAttribute("SenseAt") or 0
+  local tS=now()+S.Every+1.5
+  repeat task.wait(.05) until (night:GetAttribute("SenseAt") or 0)>t0 or now()>tS
+  local at=night:GetAttribute("SenseAt") or 0
+  assert(at>t0,"no sense pulse")
+  task.wait(.3)
+  for _,s in survivors do assert(s:GetAttribute("Sensed")==true,"survivor not sensed") end
+  assert(keeper:GetAttribute("Sensed")~=true,"keeper sensed")
+  local tE=now()+S.Show+1.5
+  repeat task.wait(.05) until s1:GetAttribute("Sensed")==false or now()>tE
+  assert(s1:GetAttribute("Sensed")==false,"sense did not end")
+  local held=now()-at
+  assert(held>=S.Show-.3 and held<=S.Show+.6,"sense lasted "..held)
+  local nextAt=at+S.Every
+  tS=nextAt+1.5
+  repeat task.wait(.05) until (night:GetAttribute("SenseAt") or 0)>at or now()>tS
+  local gap=(night:GetAttribute("SenseAt") or 0)-at
+  assert(math.abs(gap-S.Every)<.4,"sense gap "..gap)
+  table.insert(checks,string.format("sense pulse every %.1fs for %.1fs",gap,held))
+ end
  -- Strike acts: Lunge at once, then Grab on a hit (ActAt is server time).
  local acts={}
  local actConn=ai.token:GetAttributeChangedSignal("Act"):Connect(function() table.insert(acts,ai.token:GetAttribute("Act")) end)
@@ -252,7 +290,7 @@ local ok,err=pcall(function()
  -- Next lobby: votes reset, nobody votes -> Classic.
  repeat task.wait(.2) until night:GetAttribute("Phase")=="Lobby"
  task.wait(.6)
- assert(night:GetAttribute("NextMode")=="Classic" and a:GetAttribute("Vote")=="" and not a:GetAttribute("Ready"),"lobby reset")
+ assert(first:GetAttribute("Mode")=="Classic" and a:GetAttribute("Vote")=="" and not a:GetAttribute("Bay"),"lobby reset")
  table.insert(checks,"next lobby defaults to Classic")
 end)
 finish(ok and "OK" or err)

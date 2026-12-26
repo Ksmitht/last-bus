@@ -4,7 +4,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",2) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local runner=Instance.new("Script")
 runner.Name="TestRunner"
 runner.Source=[=[
@@ -23,6 +23,7 @@ local function onPhase()
 end
 night:GetAttributeChangedSignal("Phase"):Connect(onPhase)
 onPhase()
+require(game.ServerScriptService.Hook).startRound(1)
 local limit=os.clock()+90
 repeat task.wait(.1) until (startingAt and (readyAt or not enabled)) or os.clock()>limit
 local fmt=function(v) return v and ("%.1fs"):format(v) or "never" end

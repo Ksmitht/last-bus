@@ -107,6 +107,13 @@ local states={
  {"spectate",function() setup("Night","Out") end},
  {"results",function() setup("Results","Waiting") end},
  {"lobby",function() setup("Lobby","Waiting") end},
+ {"circle",function()
+  setup("Lobby","Waiting")
+  local pad=workspace["Briar Glen"].Lobby.Bays["1"]
+  pad:SetAttribute("HostId",me.UserId)
+  pad:SetAttribute("Count",12)
+  me:SetAttribute("Bay","1")
+ end},
 }
 local seen={}
 for _,st in states do

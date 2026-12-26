@@ -5,7 +5,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",3) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local walk=Instance.new("RemoteEvent",game.ReplicatedStorage)
 walk.Name="TerrainWalk"
 local runner=Instance.new("Script")
@@ -62,6 +62,7 @@ local ok,err=pcall(function()
  assert(wet>=dry*2,"river voxels: water at "..wet.." samples, none at "..dry)
  table.insert(checks,"river water "..wet.."/"..(wet+dry))
 
+ H.startRound(1)
  repeat task.wait(.2) until H.active()
  local p=game.Players:GetPlayers()[1]
  assert(p and playRoot(p),"player did not spawn")

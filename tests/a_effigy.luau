@@ -4,7 +4,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",3) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local remote=Instance.new("RemoteEvent",game.ReplicatedStorage)
 remote.Name="Checks"
 local runner=Instance.new("Script")
@@ -55,6 +55,7 @@ local ok,err=pcall(function()
   for _,a in nav do if flat(a,p)>=lo then return a end end
   error("no street point "..lo.." from "..tostring(p))
  end
+ H.startRound(1)
  repeat task.wait(.2) until H.active()
  local p=game.Players:GetPlayers()[1]
  crew[p].safe=now()+999
@@ -119,7 +120,8 @@ local ok,err=pcall(function()
   .." walk "..tostring(ai.token:GetAttribute("Walk")).." points "..tostring(ai.points and #ai.points).." wp "..tostring(ai.waypoint)
   .." drift "..tostring(ai.driftLog).." lure "..tostring(L).." goal "..tostring(G))
  table.insert(checks,string.format("lure: emerged unseen %.0f studs from lure, now %.0f",d0,d1))
- -- Noise: a loud player draws him in from out of sight, but he stops short instead of chasing.
+ -- Noise: a loud player brings him. He appears a few strides away and stares; if he decides to leave he never
+ -- comes closer.
  ai:rest(now(),999)
  ai.noiseAt=0
  task.wait(2.5)
@@ -127,12 +129,15 @@ local ok,err=pcall(function()
  task.wait(1.2)
  local hist={}
  for _,h in ai.driftHistory or {} do table.insert(hist,string.format("%s:%s %.2fs [%s]",h[1],h[2],h[3],h[4])) end
- assert(ai.state=="Watch" and ai.investigating and ai.target==p and ai.stopAt>=16,"noise ignored: "..tostring(ai.state).." at "..tostring(r.Position).." drifts "..table.concat(hist," ; "))
+ assert(((ai.state=="Stare") or (ai.state=="Watch" and ai.investigating and ai.stopAt>=16)) and ai.target==p,"noise ignored: "..tostring(ai.state).." at "..tostring(r.Position).." drifts "..table.concat(hist," ; "))
+ local appeared=(ai.token.Position-r.Position).Magnitude
+ ai.forceAttack=false
  t=now()+12
  local closest=1e9
  repeat task.wait(.1) closest=math.min(closest,(ai.token.Position-r.Position).Magnitude) until ai.state=="Quiet" or now()>t
+ ai.forceAttack=nil
  assert(closest>=14 and crew[p].status=="Playing","came too close: "..closest)
- table.insert(checks,string.format("noise drift: closest %.0f studs, then left",closest))
+ table.insert(checks,string.format("noise stare: appeared %.0f studs away, closest %.0f, then left",appeared,closest))
 end)
 finish(ok and "OK" or err)
 ]=]

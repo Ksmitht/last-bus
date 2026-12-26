@@ -1,5 +1,305 @@
 {
   "records": {
+    "Audio:02bc177478a8c5152171e3299bb8615f7d7896bbb1b7b6b0048318fd30db9b3b": {
+      "assetId": "128415663413402",
+      "file": "assets/audio/ValleyWail.wav",
+      "hash": "02bc177478a8c5152171e3299bb8615f7d7896bbb1b7b6b0048318fd30db9b3b",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "ValleyWail",
+      "names": [
+        "ValleyWail"
+      ],
+      "operationId": "23a2820d-65c2-466d-a64c-622cf75f3db3",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-20T06:17:22.387688100+00:00"
+    },
+    "Audio:077e64c992ff9471cdf3b3f9258e8b749d6c1388b27b094a2163189d5a4982b0": {
+      "assetId": "136891454734348",
+      "file": "assets/audio/CallerJaw.wav",
+      "hash": "077e64c992ff9471cdf3b3f9258e8b749d6c1388b27b094a2163189d5a4982b0",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "CallerJaw",
+      "names": [
+        "CallerJaw"
+      ],
+      "operationId": "f7fad8be-8bc9-45ad-ab42-41bb27b69331",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-24T06:28:44.718221900+00:00"
+    },
+    "Audio:0d6e80c3fb878e913c393bc73baeeaf91238978157b5b0bbdb5955fbdc5ecdf6": {
+      "assetId": "137173091067596",
+      "file": "assets/audio/ValleyPulse.wav",
+      "hash": "0d6e80c3fb878e913c393bc73baeeaf91238978157b5b0bbdb5955fbdc5ecdf6",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "ValleyPulse",
+      "names": [
+        "ValleyPulse"
+      ],
+      "operationId": "18b8c45f-93af-440c-9709-cf7a75b3b9f0",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-20T06:17:22.698037800+00:00"
+    },
+    "Audio:109289fc10cf3361b5be07c565adb5bd1c4c27be65a2e4a2a50d3283e62ce3c7": {
+      "assetId": "134254966620636",
+      "file": "assets/audio/ValleyArc.wav",
+      "hash": "109289fc10cf3361b5be07c565adb5bd1c4c27be65a2e4a2a50d3283e62ce3c7",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "ValleyArc",
+      "names": [
+        "ValleyArc"
+      ],
+      "operationId": "04711204-9f07-420b-915d-26cd3f30223b",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-20T21:36:24.547218500+00:00"
+    },
+    "Audio:17eb446fa03e98f6164013a32dfedec7bca7803e295caa974c69a39458a72bee": {
+      "assetId": "78242193277229",
+      "file": "assets/audio/ValleyKnock.wav",
+      "hash": "17eb446fa03e98f6164013a32dfedec7bca7803e295caa974c69a39458a72bee",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "ValleyKnock",
+      "names": [
+        "ValleyKnock"
+      ],
+      "operationId": "a355367d-82d2-4e2d-9317-1c9363a93a9d",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-20T06:17:23.017894400+00:00"
+    },
+    "Audio:474f30059f694cf9e59f0fdea8a1c2bd0a2e142c91777fb649e694f56fd0e445": {
+      "assetId": "111654981724378",
+      "file": "assets/audio/CallerDoor.wav",
+      "hash": "474f30059f694cf9e59f0fdea8a1c2bd0a2e142c91777fb649e694f56fd0e445",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "CallerDoor",
+      "names": [
+        "CallerDoor"
+      ],
+      "operationId": "00a6d14a-6ab7-4dca-ab62-c39144484c1a",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-24T06:28:45.633086100+00:00"
+    },
+    "Audio:5814aec0aa2adc55dd859af5363506586aa84d026e427f1d4dd66680400544e3": {
+      "assetId": "109891544630844",
+      "file": "assets/audio/CallerScratch.wav",
+      "hash": "5814aec0aa2adc55dd859af5363506586aa84d026e427f1d4dd66680400544e3",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "CallerScratch",
+      "names": [
+        "CallerScratch"
+      ],
+      "operationId": "69affa60-d49b-48b4-8b60-cb8fdbf30f0e",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-24T06:28:45.938096500+00:00"
+    },
+    "Audio:5f8339b1d4f1f96a05312a07848189df2fe0e29808ea2074813ae8668ce613b7": {
+      "assetId": "87070294675918",
+      "file": "assets/audio/ValleyBawl.wav",
+      "hash": "5f8339b1d4f1f96a05312a07848189df2fe0e29808ea2074813ae8668ce613b7",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "ValleyBawl",
+      "names": [
+        "ValleyBawl"
+      ],
+      "operationId": "08bcf96d-3f7d-45d1-9241-eab1134cf45e",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-20T21:36:24.218306500+00:00"
+    },
+    "Audio:741246f922089c0bf5c22d8178733a55aa583d3dbf5b30ed88d6d22bd1ec3fd2": {
+      "assetId": "116902775287340",
+      "file": "assets/audio/ValleyPlea.wav",
+      "hash": "741246f922089c0bf5c22d8178733a55aa583d3dbf5b30ed88d6d22bd1ec3fd2",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "ValleyPlea",
+      "names": [
+        "ValleyPlea"
+      ],
+      "operationId": "992befea-7280-453c-96a5-67e27fba34ef",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-20T21:36:24.883151700+00:00"
+    },
+    "Audio:7b044579a83ebc8306d7a803b70fdf7dfe5586e502252807683296d6166d0dda": {
+      "assetId": "74458637945409",
+      "file": "assets/audio/CallerEyes.wav",
+      "hash": "7b044579a83ebc8306d7a803b70fdf7dfe5586e502252807683296d6166d0dda",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "CallerEyes",
+      "names": [
+        "CallerEyes"
+      ],
+      "operationId": "49f0d8fd-3c80-42df-a6ee-a6bd1a864c07",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-24T06:28:45.033044100+00:00"
+    },
+    "Audio:835dd6b3a9cc406933d06e640c632a429b3626ba89ad48c77b315d232b5b1457": {
+      "assetId": "136475461547121",
+      "file": "assets/audio/CallerHollow.wav",
+      "hash": "835dd6b3a9cc406933d06e640c632a429b3626ba89ad48c77b315d232b5b1457",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "CallerHollow",
+      "names": [
+        "CallerHollow"
+      ],
+      "operationId": "e9d989ba-42c9-444c-963d-c1efca6fc94a",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-24T06:28:46.253129400+00:00"
+    },
+    "Audio:93f7a55a7267d33c9632a82b6ca2c94a85be94ce3ef9789290e9eff369323397": {
+      "assetId": "93579753546091",
+      "file": "assets/audio/ValleyHeel.wav",
+      "hash": "93f7a55a7267d33c9632a82b6ca2c94a85be94ce3ef9789290e9eff369323397",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "ValleyHeel",
+      "names": [
+        "ValleyHeel"
+      ],
+      "operationId": "ded6b446-275a-4b22-b832-81d7b58a322a",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-20T21:36:23.868049300+00:00"
+    },
+    "Audio:963e863426f3d60d82103923fe0297a17e052798c5d841dcb959711c926e8458": {
+      "assetId": "136637267313852",
+      "file": "assets/audio/CallerRun.wav",
+      "hash": "963e863426f3d60d82103923fe0297a17e052798c5d841dcb959711c926e8458",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "CallerRun",
+      "names": [
+        "CallerRun"
+      ],
+      "operationId": "d65c9381-3727-4922-b3a0-baa65b5d5530",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-24T06:28:45.347955900+00:00"
+    },
+    "Audio:99720223b87815f5ae43d2cf1a646ed69551caf90767202ce5ac67e12d370651": {
+      "assetId": "96622593304495",
+      "file": "assets/audio/ValleyScream.wav",
+      "hash": "99720223b87815f5ae43d2cf1a646ed69551caf90767202ce5ac67e12d370651",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "ValleyScream",
+      "names": [
+        "ValleyScream"
+      ],
+      "operationId": "355d9f78-5f1f-4480-92a2-e12ac6319b26",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-20T06:17:23.327036100+00:00"
+    },
+    "Audio:a085419c0ec3764119090cac4c128ea7f26bdcf15a5b4b354da35db2047a77a9": {
+      "assetId": "140380740867726",
+      "file": "assets/audio/ValleySnap.wav",
+      "hash": "a085419c0ec3764119090cac4c128ea7f26bdcf15a5b4b354da35db2047a77a9",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "ValleySnap",
+      "names": [
+        "ValleySnap"
+      ],
+      "operationId": "5d3766e8-8ab6-477c-9f62-7457175b81e5",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-20T06:17:44.758011+00:00"
+    },
+    "Audio:a566ea6d8d3918703f8d7c987c0392df496a56857a88f9534be6df0a617f8a02": {
+      "assetId": "129856259066905",
+      "file": "assets/audio/CallerLast.wav",
+      "hash": "a566ea6d8d3918703f8d7c987c0392df496a56857a88f9534be6df0a617f8a02",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "CallerLast",
+      "names": [
+        "CallerLast"
+      ],
+      "operationId": "70a471db-5e9b-4ab3-885b-ad64e38184de",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-24T06:28:44.416986900+00:00"
+    },
+    "Audio:c729a4e82cdd79297d6880b89e3f08f655cbd61d0070015bf060b91b197c47db": {
+      "assetId": "130664329314814",
+      "file": "assets/audio/CallerHelp.wav",
+      "hash": "c729a4e82cdd79297d6880b89e3f08f655cbd61d0070015bf060b91b197c47db",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "CallerHelp",
+      "names": [
+        "CallerHelp"
+      ],
+      "operationId": "d879e40d-1742-44d8-9b22-397e0d339b44",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-24T06:28:46.547602600+00:00"
+    },
+    "Audio:d965657c086457ef95b83ae9d58b3653c460bbaf15b4c6696500fca41af4a268": {
+      "assetId": "91613520348184",
+      "file": "assets/audio/ValleyChoke.wav",
+      "hash": "d965657c086457ef95b83ae9d58b3653c460bbaf15b4c6696500fca41af4a268",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "ValleyChoke",
+      "names": [
+        "ValleyChoke"
+      ],
+      "operationId": "93a4401e-43f7-44f7-938a-225540f603bd",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-20T21:36:25.534668800+00:00"
+    },
+    "Audio:fd4512a8d64a659c4fc78899c297af2820e913f8c85ccbaff4f9ba8cbe234d2c": {
+      "assetId": "125297647191437",
+      "file": "assets/audio/ValleyBolt.wav",
+      "hash": "fd4512a8d64a659c4fc78899c297af2820e913f8c85ccbaff4f9ba8cbe234d2c",
+      "kind": "Audio",
+      "moderation": "Approved",
+      "name": "ValleyBolt",
+      "names": [
+        "ValleyBolt"
+      ],
+      "operationId": "22c69dde-1175-4a0c-9ca1-242f3896856d",
+      "state": "uploaded",
+      "type": "Audio",
+      "updated": "2026-12-20T21:36:25.217655100+00:00"
+    },
+    "Image:08c4066cb4624ac2555f05719c36002bdeeee67e655fcf078015f70f26df9fd3": {
+      "assetId": "72613714548091",
+      "file": "assets/tex/DermisNormal.png",
+      "hash": "08c4066cb4624ac2555f05719c36002bdeeee67e655fcf078015f70f26df9fd3",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "DermisNormal",
+      "names": [
+        "DermisNormal"
+      ],
+      "operationId": "d7a23973-42f5-4292-abc4-ca7826903774",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-20T01:02:20.664124400+00:00"
+    },
     "Image:0c4fb6c35d52c1220b8020faa19768b4667e7aaaa6e0a5372a19ad727002005e": {
       "assetId": "91457645806449",
       "file": "assets/tex/ShingleColor.png",
@@ -14,6 +314,36 @@
       "state": "uploaded",
       "type": "Image",
       "updated": "2026-12-17T02:40:27.249907400+00:00"
+    },
+    "Image:0c525950fc450287a639a088431f3cc2d967ea8eee73a4cbe6d6ac454bdbd732": {
+      "assetId": "99879796607343",
+      "file": "assets/tex/FieldstoneRoughness.png",
+      "hash": "0c525950fc450287a639a088431f3cc2d967ea8eee73a4cbe6d6ac454bdbd732",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "FieldstoneRoughness",
+      "names": [
+        "FieldstoneRoughness"
+      ],
+      "operationId": "5deeab32-2736-4677-b79c-1c25080f9c48",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-19T06:19:15.158086800+00:00"
+    },
+    "Image:0e5769ac7ee5b29fbbffc5188ded1b7dc23086845a50b16346f9a8e29a72ed65": {
+      "assetId": "99244676876746",
+      "file": "assets/tex/PeltRoughness.png",
+      "hash": "0e5769ac7ee5b29fbbffc5188ded1b7dc23086845a50b16346f9a8e29a72ed65",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "PeltRoughness",
+      "names": [
+        "PeltRoughness"
+      ],
+      "operationId": "298309e8-793f-4c79-a2fb-10bdf2a8580a",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-19T06:19:13.973125900+00:00"
     },
     "Image:0edbf0cd37f51ec178fc2f3e8790575262e58759f0efd725ea56772e03996587": {
       "assetId": "95202686886945",
@@ -90,6 +420,36 @@
       "type": "Image",
       "updated": "2026-12-17T02:40:26.077200600+00:00"
     },
+    "Image:21fd75a5f9695ee89ea716d0bd8c6458f94be27613f06bc8d90cf504d5650e4c": {
+      "assetId": "102356143257002",
+      "file": "assets/tex/DermisRoughness.png",
+      "hash": "21fd75a5f9695ee89ea716d0bd8c6458f94be27613f06bc8d90cf504d5650e4c",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "DermisRoughness",
+      "names": [
+        "DermisRoughness"
+      ],
+      "operationId": "8f73063e-bb9f-4c97-93e6-fc7f4208ee47",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-19T06:19:13.668797+00:00"
+    },
+    "Image:2294456211929d6d193bffef8406e2c57f12ac10fc53a008cfb90b27844a5798": {
+      "assetId": "132758882468829",
+      "file": "assets/tex/PeltNormal.png",
+      "hash": "2294456211929d6d193bffef8406e2c57f12ac10fc53a008cfb90b27844a5798",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "PeltNormal",
+      "names": [
+        "PeltNormal"
+      ],
+      "operationId": "33a35e2d-1560-446b-b40f-098088a4638d",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-19T06:19:14.258237600+00:00"
+    },
     "Image:341da3c6ad3749503d2c60796eb3bb9c8787daf72af8af0f601a5f5ec2299a16": {
       "assetId": "108210227829781",
       "file": "assets/tex/BarkColor.png",
@@ -134,6 +494,21 @@
       "state": "uploaded",
       "type": "Image",
       "updated": "2026-12-17T02:40:29.755444900+00:00"
+    },
+    "Image:5211fe376d522dce8082d99ad34f4410da274722146c4fae512ec1a8b9868b43": {
+      "assetId": "108329904987691",
+      "file": "assets/tex/DermisRoughness.png",
+      "hash": "5211fe376d522dce8082d99ad34f4410da274722146c4fae512ec1a8b9868b43",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "DermisRoughness",
+      "names": [
+        "DermisRoughness"
+      ],
+      "operationId": "607b1937-fcf3-46dd-8de2-6cd405199675",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-20T01:02:21.431019800+00:00"
     },
     "Image:533e54ca96692e0374d0462a1a7e77779da782dbe1e4f6dbf65416c6940f66e3": {
       "assetId": "137456400010979",
@@ -180,6 +555,21 @@
       "type": "Image",
       "updated": "2026-12-17T02:40:29.394517500+00:00"
     },
+    "Image:6c4c8f3c0bafe41d9e1fc0d8170f85c81ce513193cb0e9e3d2810786630d0074": {
+      "assetId": "129410259377418",
+      "file": "assets/tex/DermisColor.png",
+      "hash": "6c4c8f3c0bafe41d9e1fc0d8170f85c81ce513193cb0e9e3d2810786630d0074",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "DermisColor",
+      "names": [
+        "DermisColor"
+      ],
+      "operationId": "f08477e0-d08b-40c7-aefd-dc7e1d477e53",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-20T01:02:21.065503200+00:00"
+    },
     "Image:6e8bec042a5a40dc6fb326e727c4d4bf93fcc04c231bafb55e5ea9d2b71ca3b2": {
       "assetId": "134838451893194",
       "file": "assets/tex/BrickRoughness.png",
@@ -198,6 +588,36 @@
       "state": "uploaded",
       "type": "Image",
       "updated": "2026-12-17T02:40:24.146525300+00:00"
+    },
+    "Image:6f328656091ef2e96772f2b8f5cfbd4fcaed7d8d9c23743ba49ed8def8e71647": {
+      "assetId": "84465515686622",
+      "file": "assets/tex/DermisNormal.png",
+      "hash": "6f328656091ef2e96772f2b8f5cfbd4fcaed7d8d9c23743ba49ed8def8e71647",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "DermisNormal",
+      "names": [
+        "DermisNormal"
+      ],
+      "operationId": "8c674285-c2cc-4518-8173-e6169b210106",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-19T06:19:14.858351100+00:00"
+    },
+    "Image:7bfffbd2858dec504a3d1e78d3d90325c49b55a291aa43a3cc0d0fcedaa276fb": {
+      "assetId": "77858681592999",
+      "file": "assets/tex/DermisColor.png",
+      "hash": "7bfffbd2858dec504a3d1e78d3d90325c49b55a291aa43a3cc0d0fcedaa276fb",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "DermisColor",
+      "names": [
+        "DermisColor"
+      ],
+      "operationId": "037649a7-e5cc-40b4-8e4d-da323fe57e3c",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-19T06:19:13.358613600+00:00"
     },
     "Image:7d0b3350b47ffe7ce42820093746ced1c2218ceb89e59490ceabb2bc1cbf0f87": {
       "assetId": "108920778793506",
@@ -274,6 +694,36 @@
       "type": "Image",
       "updated": "2026-12-17T02:40:27.990364400+00:00"
     },
+    "Image:bda268f2d621ddcc9a9af0cf120bdf24c1f85b4cca708d3600ac17b27cc5196f": {
+      "assetId": "94701229051234",
+      "file": "assets/tex/FieldstoneColor.png",
+      "hash": "bda268f2d621ddcc9a9af0cf120bdf24c1f85b4cca708d3600ac17b27cc5196f",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "FieldstoneColor",
+      "names": [
+        "FieldstoneColor"
+      ],
+      "operationId": "05de9067-653f-4277-9f32-896af7fb5180",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-19T06:19:13.058870900+00:00"
+    },
+    "Image:cb7f9fcead2fe62c7a72a2a0ca98881bd1dbd0de040d413a40bd9657f96cec6c": {
+      "assetId": "126299969969939",
+      "file": "assets/tex/FieldstoneNormal.png",
+      "hash": "cb7f9fcead2fe62c7a72a2a0ca98881bd1dbd0de040d413a40bd9657f96cec6c",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "FieldstoneNormal",
+      "names": [
+        "FieldstoneNormal"
+      ],
+      "operationId": "a44334a3-b158-4c1b-8111-4824ea3e3c23",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-19T06:19:14.548055200+00:00"
+    },
     "Image:dd6775ba0a188bac434493844feaa4f5f0aacf1b39158109f464868504a40a73": {
       "assetId": "127021101502013",
       "file": "assets/tex/HideColor.png",
@@ -288,6 +738,21 @@
       "state": "uploaded",
       "type": "Image",
       "updated": "2026-12-17T02:40:26.901222200+00:00"
+    },
+    "Image:e0d835538cfdc95cf6a44cc77b98ed25bb0ad765021d5a7efb3c5811651392dc": {
+      "assetId": "71568311519197",
+      "file": "assets/tex/PeltColor.png",
+      "hash": "e0d835538cfdc95cf6a44cc77b98ed25bb0ad765021d5a7efb3c5811651392dc",
+      "kind": "Image",
+      "moderation": "Approved",
+      "name": "PeltColor",
+      "names": [
+        "PeltColor"
+      ],
+      "operationId": "953c6827-9555-45e4-ad12-6c4975f74c02",
+      "state": "uploaded",
+      "type": "Image",
+      "updated": "2026-12-19T06:19:12.753121900+00:00"
     },
     "Image:ed8b271740f96e0a51924f02d87d954cc287390bd9662cabf607c70e51b792c7": {
       "assetId": "120677655394781",
@@ -334,6 +799,22 @@
       "type": "Image",
       "updated": "2026-12-17T02:38:30.975795200+00:00"
     },
+    "Mesh:02356539b4fa9228ea20038f79bd8ebaa0bb0d73a447f3d36a69467aaacda2ff": {
+      "assetId": "83809781283845",
+      "file": "assets/models/Throat.glb",
+      "hash": "02356539b4fa9228ea20038f79bd8ebaa0bb0d73a447f3d36a69467aaacda2ff",
+      "innerId": "103313863367311",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Throat",
+      "names": [
+        "Throat"
+      ],
+      "operationId": "fc8262f7-8101-431e-a5e5-ba3912b28d13",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:29:21.091795400+00:00"
+    },
     "Mesh:0aa5fa83e5bbf7fe6fc352e6ce84ea7c0633961d4db22a372a53cb37e9b543f9": {
       "assetId": "112254777349042",
       "file": "assets/models/Mercantile.glb",
@@ -350,6 +831,22 @@
       "type": "Mesh",
       "updated": "2026-12-17T02:52:34.513854900+00:00"
     },
+    "Mesh:0d0cb04f4b5aa4f98df92ec14f1edc2544e3dd7843a0ca82b776f04e24072436": {
+      "assetId": "82318046505143",
+      "file": "assets/models/Dentition.glb",
+      "hash": "0d0cb04f4b5aa4f98df92ec14f1edc2544e3dd7843a0ca82b776f04e24072436",
+      "innerId": "137451739952296",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Dentition",
+      "names": [
+        "Dentition"
+      ],
+      "operationId": "39eb5f11-c8c2-49d0-a096-41f150f66935",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-20T01:02:10.645988800+00:00"
+    },
     "Mesh:0f5b6c40811bd4f70c2229af38e98b14aaa800141d85b49041ca5bcdf283cc81": {
       "assetId": "89576932808807",
       "file": "assets/models/Spruce2.glb",
@@ -365,6 +862,86 @@
       "state": "uploaded",
       "type": "Mesh",
       "updated": "2026-12-17T02:52:25.268261500+00:00"
+    },
+    "Mesh:1236c1f80c42189a7dfcc365bca7159683efc538bdd14b960144aa8894a2c4f4": {
+      "assetId": "124441009478266",
+      "file": "assets/models/Gaunt.glb",
+      "hash": "1236c1f80c42189a7dfcc365bca7159683efc538bdd14b960144aa8894a2c4f4",
+      "innerId": "76156025062749",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Gaunt",
+      "names": [
+        "Gaunt"
+      ],
+      "operationId": "c2e483ee-3e89-4fff-bf20-b2aace14b310",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:29:07.582134500+00:00"
+    },
+    "Mesh:18b3f3b9f594b579cecd9dcbd363e195c08ec236c5c874edba9908655a769e60": {
+      "assetId": "99585665315993",
+      "file": "assets/models/Digits.glb",
+      "hash": "18b3f3b9f594b579cecd9dcbd363e195c08ec236c5c874edba9908655a769e60",
+      "innerId": "117850992539275",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Digits",
+      "names": [
+        "Digits"
+      ],
+      "operationId": "5587e6d7-25c2-4f06-a113-c2788a7739d1",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:29:42.106397200+00:00"
+    },
+    "Mesh:2ac67d6a1cbdfb4f42d4075ef24a7760db6c09488bbb97c29d2527354ffe0ee4": {
+      "assetId": "100435071834278",
+      "file": "assets/models/Canid.glb",
+      "hash": "2ac67d6a1cbdfb4f42d4075ef24a7760db6c09488bbb97c29d2527354ffe0ee4",
+      "innerId": "84031616430411",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Canid",
+      "names": [
+        "Canid"
+      ],
+      "operationId": "161f6af2-4ac5-446e-a09b-c16fc16c0b97",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:29:25.658987+00:00"
+    },
+    "Mesh:2f186b6c5a809e9226526cba65f3e7a49467f388961bb4deb7e08ca8be6626a1": {
+      "assetId": "84013587217633",
+      "file": "assets/models/StoneCourse.glb",
+      "hash": "2f186b6c5a809e9226526cba65f3e7a49467f388961bb4deb7e08ca8be6626a1",
+      "innerId": "98509977359029",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StoneCourse",
+      "names": [
+        "StoneCourse"
+      ],
+      "operationId": "ad5d6cb9-692a-4560-a0c9-065246a574f3",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:19:52.126511400+00:00"
+    },
+    "Mesh:31d96192277fb071f2370811222b38869382f55754910526e2162894c6f5dcf3": {
+      "assetId": "83651628619438",
+      "file": "assets/models/StoneCorner.glb",
+      "hash": "31d96192277fb071f2370811222b38869382f55754910526e2162894c6f5dcf3",
+      "innerId": "93839192199605",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StoneCorner",
+      "names": [
+        "StoneCorner"
+      ],
+      "operationId": "19b95044-826a-46ee-9186-50778cec5ae6",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:29:02.841999900+00:00"
     },
     "Mesh:32d92ef3fad7e30124670ff734bbacb8506137ae62eb284a1db9767776725cb5": {
       "assetId": "122258048415784",
@@ -413,6 +990,86 @@
       "state": "uploaded",
       "type": "Mesh",
       "updated": "2026-12-17T02:52:10.918360+00:00"
+    },
+    "Mesh:3b77f5605885ef1b1676c28d35be696d4ab81f89f5531fe47acb0189876fd26d": {
+      "assetId": "81317284481668",
+      "file": "assets/models/StonePier.glb",
+      "hash": "3b77f5605885ef1b1676c28d35be696d4ab81f89f5531fe47acb0189876fd26d",
+      "innerId": "120619547718553",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StonePier",
+      "names": [
+        "StonePier"
+      ],
+      "operationId": "2ffca287-3df2-4e93-a9ec-c28c56ce7c6a",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:19:38.519194400+00:00"
+    },
+    "Mesh:40be5ce74d07f4c28228f53d10af11506dabe62f3a4e70261ce084d58cd8edbb": {
+      "assetId": "108793549230342",
+      "file": "assets/models/StoneArch.glb",
+      "hash": "40be5ce74d07f4c28228f53d10af11506dabe62f3a4e70261ce084d58cd8edbb",
+      "innerId": "92676993681053",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StoneArch",
+      "names": [
+        "StoneArch"
+      ],
+      "operationId": "ca7617f7-8197-4a4d-bfc4-f3d84bda69ba",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-20T21:32:36.346163900+00:00"
+    },
+    "Mesh:410ea89effd36450d8ec7f24970f002ee10cae06c4bc29818d3a54abd2cfdb97": {
+      "assetId": "97600072858713",
+      "file": "assets/models/Mantle.glb",
+      "hash": "410ea89effd36450d8ec7f24970f002ee10cae06c4bc29818d3a54abd2cfdb97",
+      "innerId": "127444960850341",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Mantle",
+      "names": [
+        "Mantle"
+      ],
+      "operationId": "f101d87c-358c-4bf7-a4f5-f9609e0f4c20",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:30:01.879830800+00:00"
+    },
+    "Mesh:42928612c2957583c863214b5715c40eedd186dd4411e133cf4f8106d17f5b49": {
+      "assetId": "134765254393849",
+      "file": "assets/models/Paw.glb",
+      "hash": "42928612c2957583c863214b5715c40eedd186dd4411e133cf4f8106d17f5b49",
+      "innerId": "140389373606000",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Paw",
+      "names": [
+        "Paw"
+      ],
+      "operationId": "5cf409f0-69ee-41e7-9880-139ef661264f",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:29:51.865962500+00:00"
+    },
+    "Mesh:47c50d8fa980edf1416536d4e9ce5cf84bd54aeaa5f88b1e5bd178b1e33a90e9": {
+      "assetId": "128109016879361",
+      "file": "assets/models/StoneCrown.glb",
+      "hash": "47c50d8fa980edf1416536d4e9ce5cf84bd54aeaa5f88b1e5bd178b1e33a90e9",
+      "innerId": "80939932518426",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StoneCrown",
+      "names": [
+        "StoneCrown"
+      ],
+      "operationId": "0c612645-0463-477a-98e0-55e3631ae839",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-20T21:32:31.758499200+00:00"
     },
     "Mesh:4bdfa9fe14df0725afe5a72e4434ecd2b0f6a09c6da754250245e554bcbe96d1": {
       "assetId": "126648399657184",
@@ -478,6 +1135,38 @@
       "type": "Mesh",
       "updated": "2026-12-17T02:52:20.433452600+00:00"
     },
+    "Mesh:7140ba67f099da433d5c6c9534a89ca260ee52d41d0351213da4c9e53f13e817": {
+      "assetId": "117733460751239",
+      "file": "assets/models/Umber.glb",
+      "hash": "7140ba67f099da433d5c6c9534a89ca260ee52d41d0351213da4c9e53f13e817",
+      "innerId": "108211202885105",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Umber",
+      "names": [
+        "Umber"
+      ],
+      "operationId": "4c68ac14-cf86-41ec-9f0d-871186136984",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:29:32.476468400+00:00"
+    },
+    "Mesh:71acbcf3ac43bb835f5a7540ea1d4162a99fe2e5583c739ce473fda5729e3abf": {
+      "assetId": "76981700710646",
+      "file": "assets/models/Radius.glb",
+      "hash": "71acbcf3ac43bb835f5a7540ea1d4162a99fe2e5583c739ce473fda5729e3abf",
+      "innerId": "121282399751748",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Radius",
+      "names": [
+        "Radius"
+      ],
+      "operationId": "14343ba0-ab08-4120-8051-5437f5d598f6",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:32:33.926191200+00:00"
+    },
     "Mesh:766bb395a26454a6ffe595bebe02645dca202dbf9eeca1d84439510e20241299": {
       "assetId": "75778869025050",
       "file": "assets/models/Nasal.glb",
@@ -493,6 +1182,54 @@
       "state": "uploaded",
       "type": "Mesh",
       "updated": "2026-12-17T02:52:00.678624+00:00"
+    },
+    "Mesh:7721255c9c8c7aecb67c5ad9789512a4df8101482162fda3e32cbed4bd786f7d": {
+      "assetId": "71674354703588",
+      "file": "assets/models/Hackles.glb",
+      "hash": "7721255c9c8c7aecb67c5ad9789512a4df8101482162fda3e32cbed4bd786f7d",
+      "innerId": "134801742173797",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Hackles",
+      "names": [
+        "Hackles"
+      ],
+      "operationId": "886ab2b0-d0c7-4ec5-896c-6858b6bcd61b",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:30:06.716252900+00:00"
+    },
+    "Mesh:77a0bc7fc1c7a59567fd1f4cdb5385f41908c511ef61611572234bc58473c0c6": {
+      "assetId": "123365090870953",
+      "file": "assets/models/Cowl.glb",
+      "hash": "77a0bc7fc1c7a59567fd1f4cdb5385f41908c511ef61611572234bc58473c0c6",
+      "innerId": "138288395326299",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Cowl",
+      "names": [
+        "Cowl"
+      ],
+      "operationId": "005965a4-3739-49b6-8bd3-263d9b401791",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:29:56.892474700+00:00"
+    },
+    "Mesh:7dd05c65de99538548b51642bac824c8e648aeee2f13d2dfa626d9ab93e52c1b": {
+      "assetId": "93045385083076",
+      "file": "assets/models/Umber.glb",
+      "hash": "7dd05c65de99538548b51642bac824c8e648aeee2f13d2dfa626d9ab93e52c1b",
+      "innerId": "92490080212962",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Umber",
+      "names": [
+        "Umber"
+      ],
+      "operationId": "ca2016b0-42bf-4399-bfa4-fdafe5dbdc5b",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-20T01:02:05.791285900+00:00"
     },
     "Mesh:8ae7d7281dc859790c2dfc5e92febceee917139ca189ff6a1f980acf7d196550": {
       "assetId": "130595448508604",
@@ -510,6 +1247,22 @@
       "type": "Mesh",
       "updated": "2026-12-17T02:52:43.738509200+00:00"
     },
+    "Mesh:94b973520d6d3c9082933198f263ef37675e539a871da9347910bcef7285c01a": {
+      "assetId": "112274814181338",
+      "file": "assets/models/StoneSpan.glb",
+      "hash": "94b973520d6d3c9082933198f263ef37675e539a871da9347910bcef7285c01a",
+      "innerId": "80708649033416",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StoneSpan",
+      "names": [
+        "StoneSpan"
+      ],
+      "operationId": "a667b1af-4e94-4ece-b849-c80986c1223e",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:19:47.597540500+00:00"
+    },
     "Mesh:ad4d7aaab8a3fa5e50caf483942dbd89cc0771f6fa85386d46234b48023109df": {
       "assetId": "102794606848444",
       "file": "assets/models/Thorax.glb",
@@ -525,6 +1278,214 @@
       "state": "uploaded",
       "type": "Mesh",
       "updated": "2026-12-17T02:51:51.224324100+00:00"
+    },
+    "Mesh:ae84dab243ccf8553d8bcfd002808dc0551368da16431610bf0ca64a6e2bfe51": {
+      "assetId": "139626401751888",
+      "file": "assets/models/Deltoid.glb",
+      "hash": "ae84dab243ccf8553d8bcfd002808dc0551368da16431610bf0ca64a6e2bfe51",
+      "innerId": "72670734660158",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Deltoid",
+      "names": [
+        "Deltoid"
+      ],
+      "operationId": "6cc80c29-b4e8-4598-be17-3272fa800548",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:32:29.220459+00:00"
+    },
+    "Mesh:b98755441ab7871231a833820a1ae649c37102b9c3c80adc365c121cf7d053ff": {
+      "assetId": "85569847550157",
+      "file": "assets/models/StoneWindow.glb",
+      "hash": "b98755441ab7871231a833820a1ae649c37102b9c3c80adc365c121cf7d053ff",
+      "innerId": "94729754926913",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StoneWindow",
+      "names": [
+        "StoneWindow"
+      ],
+      "operationId": "fd7fd4cb-0a2f-4f1f-b9c4-a303df94bf34",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:19:56.693206200+00:00"
+    },
+    "Mesh:bd056a8efc2fb0f1f53391e7c07e1666e2aa8f6c99620b6bc029a410c7e7eec3": {
+      "assetId": "95920067381649",
+      "file": "assets/models/Onyx.glb",
+      "hash": "bd056a8efc2fb0f1f53391e7c07e1666e2aa8f6c99620b6bc029a410c7e7eec3",
+      "innerId": "140499210670659",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Onyx",
+      "names": [
+        "Onyx"
+      ],
+      "operationId": "b7dbad33-e8ed-4c5b-b415-a7cea0d2a66f",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:29:46.971760800+00:00"
+    },
+    "Mesh:c3a3478144d527cfa19fc2f960898daed70c22b1c1f1f839111d1008679171a9": {
+      "assetId": "83530584996608",
+      "file": "assets/models/StoneKeep.glb",
+      "hash": "c3a3478144d527cfa19fc2f960898daed70c22b1c1f1f839111d1008679171a9",
+      "innerId": "72895309413321",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StoneKeep",
+      "names": [
+        "StoneKeep"
+      ],
+      "operationId": "f10d07ab-8d25-4a0e-b440-1a36cfbcbb8b",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-20T21:32:22.856262400+00:00"
+    },
+    "Mesh:c4ccb405bcc492b7eed232de1201fb59653eadd6ba74597764fc8c55c0a41fa0": {
+      "assetId": "129892686854598",
+      "file": "assets/models/StoneFlight.glb",
+      "hash": "c4ccb405bcc492b7eed232de1201fb59653eadd6ba74597764fc8c55c0a41fa0",
+      "innerId": "128849063088272",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StoneFlight",
+      "names": [
+        "StoneFlight"
+      ],
+      "operationId": "29affdaf-a506-4243-bffd-c9e15a458e7f",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-20T21:32:40.888523100+00:00"
+    },
+    "Mesh:caa223c41f3c3764b7cfab7bc675a6d8b52843ed0eee245edaa6081f3351d7ff": {
+      "assetId": "99599089996783",
+      "file": "assets/models/StoneFlags.glb",
+      "hash": "caa223c41f3c3764b7cfab7bc675a6d8b52843ed0eee245edaa6081f3351d7ff",
+      "innerId": "113326697455251",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StoneFlags",
+      "names": [
+        "StoneFlags"
+      ],
+      "operationId": "4f416c7f-259b-4fe9-a7b7-701e870565fe",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-20T21:32:27.316961700+00:00"
+    },
+    "Mesh:ce37429f4189ead5f8d02f77335004368788e4c38942b77fabcfa90a498fc0a3": {
+      "assetId": "95538980271904",
+      "file": "assets/models/StoneCorner.glb",
+      "hash": "ce37429f4189ead5f8d02f77335004368788e4c38942b77fabcfa90a498fc0a3",
+      "innerId": "98214562790787",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StoneCorner",
+      "names": [
+        "StoneCorner"
+      ],
+      "operationId": "63a97c2e-5807-4020-8fc7-324f4799ab49",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:20:05.813146+00:00"
+    },
+    "Mesh:d2672214f58b4cd5397df241104d07c4fae13a55ac6f42a5d80b7f39318dd9d2": {
+      "assetId": "100418189157989",
+      "file": "assets/models/Canid.glb",
+      "hash": "d2672214f58b4cd5397df241104d07c4fae13a55ac6f42a5d80b7f39318dd9d2",
+      "innerId": "84253185422360",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Canid",
+      "names": [
+        "Canid"
+      ],
+      "operationId": "85cd0cde-8d97-472a-bccf-b1d4c89d2be7",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-20T01:02:01.080912600+00:00"
+    },
+    "Mesh:d72eb9a090af229a9480ca0393f89e33b1f7b483b10dbbdde8c2311dbedeeaab": {
+      "assetId": "100621133494062",
+      "file": "assets/models/Dentition.glb",
+      "hash": "d72eb9a090af229a9480ca0393f89e33b1f7b483b10dbbdde8c2311dbedeeaab",
+      "innerId": "102960449426050",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Dentition",
+      "names": [
+        "Dentition"
+      ],
+      "operationId": "8c2924e8-3be0-4112-91f5-adc9cf712d84",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:29:37.156156200+00:00"
+    },
+    "Mesh:e32caf9970a3acf7f87bbc7bd27a70267997a09a776e3a7f3f4708c0c2463bd0": {
+      "assetId": "78522835693284",
+      "file": "assets/models/Radius.glb",
+      "hash": "e32caf9970a3acf7f87bbc7bd27a70267997a09a776e3a7f3f4708c0c2463bd0",
+      "innerId": "133202237470517",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Radius",
+      "names": [
+        "Radius"
+      ],
+      "operationId": "266acb66-3022-4035-9b31-8364c0880585",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:29:16.621640300+00:00"
+    },
+    "Mesh:ea17195418b9da9d0d437d028f4efe84463020e265cb65a7f0d59109febbb09f": {
+      "assetId": "78357888625764",
+      "file": "assets/models/Deltoid.glb",
+      "hash": "ea17195418b9da9d0d437d028f4efe84463020e265cb65a7f0d59109febbb09f",
+      "innerId": "90228849758330",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "Deltoid",
+      "names": [
+        "Deltoid"
+      ],
+      "operationId": "1f094fd7-001b-48f1-a1fc-076c6662157c",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:29:12.127398800+00:00"
+    },
+    "Mesh:f35e7ad7e3eab4242b299e6e680a9cd6ada6c07ae88095c655cb16faf0619766": {
+      "assetId": "134014548671375",
+      "file": "assets/models/StonePortal.glb",
+      "hash": "f35e7ad7e3eab4242b299e6e680a9cd6ada6c07ae88095c655cb16faf0619766",
+      "innerId": "78840449890226",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StonePortal",
+      "names": [
+        "StonePortal"
+      ],
+      "operationId": "cbb7d8d0-921e-4154-aa21-f4c0fba4e626",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:20:01.302811800+00:00"
+    },
+    "Mesh:f392c00a5d301825cd17f95473ab9f4ca254cf6791b5d3693e266b647f85a980": {
+      "assetId": "92525025356299",
+      "file": "assets/models/StoneNarrow.glb",
+      "hash": "f392c00a5d301825cd17f95473ab9f4ca254cf6791b5d3693e266b647f85a980",
+      "innerId": "137781910518208",
+      "kind": "Model",
+      "moderation": "Approved",
+      "name": "StoneNarrow",
+      "names": [
+        "StoneNarrow"
+      ],
+      "operationId": "d68c7cc3-69d9-4908-81d4-ed743fde127c",
+      "state": "uploaded",
+      "type": "Mesh",
+      "updated": "2026-12-19T06:19:43.082086900+00:00"
     }
   }
 }

@@ -5,7 +5,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",3) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local runner=Instance.new("Script")
 runner.Name="TestRunner"
 runner.Source=[=[
@@ -24,6 +24,7 @@ local ok,err=pcall(function()
  local crew,night,ai,now,playRoot,town=H.crew,H.night,H.ai,H.now,H.playRoot,H.town
  local V=Vector3.new
  local function flat(a,b) return ((b-a)*V(1,0,1)).Magnitude end
+ H.startRound(1)
  repeat task.wait(.15) until H.active()
  local p=game.Players:GetPlayers()[1]
  local r=playRoot(p)
@@ -69,7 +70,7 @@ local ok,err=pcall(function()
   ai:rest(now(),999)
   r.Anchored=true
   r.CFrame=CFrame.new(at+V(0,3,0))
-  crew[p].noise=0
+  crew[p].noise=0 p:SetAttribute("Noise",0)
   task.wait(.4)
   if i%2==0 then H.noise(p,1) end
   ai.driftHistory={}
@@ -88,7 +89,7 @@ local ok,err=pcall(function()
    local hist={}
    for _,h in ai.driftHistory or {} do table.insert(hist,string.format("%s:%s %.2fs [%s]",h[1],h[2],h[3],h[4])) end
    table.insert(misses,string.format("#%d%s lure %.0f studs state %s wet %.2f :: %s",i,i%2==0 and " loud" or "",
-    lure and flat(lure,at) or -1,tostring(ai.state),lure and H.wading(lure) or -1,table.concat(hist," ; ")))
+    lure and flat(lure,at) or -1,tostring(ai.state)..(ai.state=="Stare" and ai.stareInfo and ":"..tostring(ai.stareInfo.why) or ""),lure and H.wading(lure) or -1,table.concat(hist," ; ")))
   end
  end
  -- Noise drift: a loud player (no voice) draws him in within 1.2 s, from 16 street spots.
@@ -101,13 +102,13 @@ local ok,err=pcall(function()
   ai:rest(now(),999)
   r.Anchored=true
   r.CFrame=CFrame.new(at+V(0,3,0))
-  crew[p].noise=0
+  crew[p].noise=0 p:SetAttribute("Noise",0)
   task.wait(.4)
   ai.noiseAt=0
   ai.driftHistory={}
   H.noise(p,.95)
   task.wait(1.2)
-  if ai.state=="Watch" and ai.investigating and ai.target==p then noiseHits+=1 else
+  if (ai.state=="Stare" or (ai.state=="Watch" and ai.investigating)) and ai.target==p then noiseHits+=1 else
    local hist={}
    for _,h in ai.driftHistory or {} do table.insert(hist,string.format("%s:%s %.2fs [%s]",h[1],h[2],h[3],h[4])) end
    table.insert(noiseMiss,string.format("noise #%d at %.0f,%.0f,%.0f state %s :: %s",i,at.X,at.Y,at.Z,tostring(ai.state),table.concat(hist," ; ")))

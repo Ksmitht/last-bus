@@ -34,8 +34,22 @@ for _,a in assets do
 end
 local counts={parts=0,meshParts=0,lights=0,shadowLights=0,materials=0,base=0}
 local stamps={}
+local stoneInstances=0
+local keep,modulesTotal=0,0
 for _,o in game:GetService("Workspace"):GetDescendants() do
- if o:IsA("BasePart") then
+ if o.Name=="Masonry" and o:IsA("Folder") then
+  local count=0
+  local modules=o:GetChildren()
+  for _,module in modules do count+=assert(tris[module.Name]) end
+  if o:FindFirstAncestor("Castle") then
+   keep+=count
+   modulesTotal+=#modules
+   continue
+  end
+  stoneInstances+=2+3*#modules
+  print(o.Parent.Name,#modules,"sections",count,"stone triangles")
+  assert(count<60000,o.Parent.Name)
+ elseif o:IsA("BasePart") then
   counts.parts+=1
   if o:IsA("MeshPart") then counts.meshParts+=1 end
   -- Approximate native primitive cost. Actual tessellation varies by engine LOD.
@@ -57,7 +71,17 @@ for _,v in game:GetService("MaterialService"):GetChildren() do
   counts.materials+=1
  end
 end
+local finishes=game:GetService("ReplicatedStorage").ValleyArt.Finishes
+for _,surface in finishes:GetChildren() do
+ local key=surface.Name
+ assert(surface.ColorMap==ids[key.."Color"] and surface.MetalnessMap==ids.Dielectric,key)
+ assert(surface.NormalMap==ids[key.."Normal"] and surface.RoughnessMap==ids[key.."Roughness"],key)
+end
 local peak,instances=0,0
+print("Stone instances including stamps and surfaces",stoneInstances)
+assert(stoneInstances<1500)
+print("Castle",modulesTotal,"mesh parts",keep,"triangles")
+assert(keep<400000)
 for _,m in stamps do
  local sum,n=0,0
  local eye=m:GetAttribute("Fit").Position
@@ -69,8 +93,10 @@ for _,m in stamps do
  end
  peak=math.max(peak,sum) instances=math.max(instances,n)
 end
-local rig=tris.Thorax+tris.Calvarium+tris.Nasal+4*tris.Flexor+6*tris.Shank+8*tris.Claw
+local rig=tris.Gaunt+tris.Mantle+tris.Throat+tris.Hackles+tris.Canid+tris.Umber+tris.Dentition+tris.Cowl
+ +4*tris.Deltoid+6*tris.Radius+2*(tris.Digits+tris.Onyx+tris.Paw)
+assert(rig<60000)
 print("Art",images,"images",files,"GLBs",bytes,"bytes",#stamps,"groups")
 print("Full map (native primitive estimate, excluding voxels)",serde.encode("json",counts))
 print("Optional detail at densest sampled group centre (before culling)",instances,"mesh parts",peak,"triangles")
-print("Optional rig",21,"mesh parts",rig,"triangles")
+print("Optional rig",24,"mesh parts",rig,"triangles")

@@ -1,6 +1,29 @@
 -- Studio test hook. Rounds fills it only when RunService:IsStudio() and workspace.LastBusTest is set; in live servers
--- nothing requires it. The helpers below are for tests and have no side effects.
+-- nothing requires it.
 local Hook={}
+
+-- Gameplay tests join one circle and send the same host request as the lobby panel.
+function Hook.startRound(count,difficulty)
+ local deadline=os.clock()+75
+ local pad
+ repeat
+  task.wait(.1)
+  assert(os.clock()<deadline,"test group did not board")
+  if not Hook.ready or Hook.night:GetAttribute("Phase")~="Lobby" then continue end
+  pad=Hook.town.Lobby.Bays["1"]
+  for _,p in Hook.waiting do
+   if p:GetAttribute("InDepot") and not p:GetAttribute("Bay") then
+    local r=p.Character.HumanoidRootPart
+    r.Anchored=true
+    r.CFrame=CFrame.new(pad.Position+Vector3.new(0,3,0))
+   end
+  end
+ until pad and pad:GetAttribute("Count")==count
+ for _,p in Hook.waiting do
+  if difficulty then Hook.remote(p,"Difficulty",difficulty) end
+  if p.UserId==pad:GetAttribute("HostId") then Hook.remote(p,"StartRound",pad.Name) end
+ end
+end
 
 -- Wait for the runtime terrain generator (workspace attr TerrainReady). Returns ready, seconds waited.
 -- Places without a generator never set the attribute: after `grace` seconds with no Terrain script we stop waiting.

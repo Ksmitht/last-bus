@@ -33,6 +33,11 @@ function Land.inWater(pos)
  local d,small=Land.distance(pos.X,pos.Z)
  return (small and 2.42 or 2.85)*ramp(-d,0,small and 3.6 or 8)
 end
+-- The east road meets a cut platform. Blend the shoulders back into
+-- the hillside beyond the foundations, including the circular stair.
+function Land.terrace(x,z)
+ return ramp(x,222,300)*(1-ramp(x,442,487))*(1-ramp(abs(z-24),55,94))
+end
 function Land.grade(x,z)
  local u=x-Land.shift(z)
  local a=abs(u)
@@ -44,7 +49,12 @@ function Land.grade(x,z)
  local hill=ramp(toe,0,174)*(1-.91*math.max(east,north))
  local shoulder=hill*(107+29*sin(x/39+z/73)+17*cos(z/18-x/52)+11*sin(z/13+x/9))
  local knoll=10*ramp(a,254,344)+10*ramp(-z,240,320)
- return 3.7+shelf+shoulder+knoll
+ local natural=3.7+shelf+shoulder+knoll
+ -- Ease the full approach into one grade. The underlying knoll otherwise
+ -- puts a steep lip across the inner lane at the first bend.
+ local approach=ramp(x,213,224)*(1-ramp(x,300,314))*(1-ramp(abs(z-56),39,61))
+ natural+=(11.6-natural)*approach
+ return natural+(24-natural)*Land.terrace(x,z)
 end
 function Land.height(x,z)
  local d,small=Land.distance(x,z)
@@ -82,13 +92,13 @@ for _,j in {1,3,6} do
 end
 Land.spurs={
  {Land.crossings[1][2],p(-101,-256),p(-73,-277),p(-49,-312)},
- {Land.crossings[3][6],p(268,70),p(307,34),p(344,24)},
+ {Land.crossings[3][6],p(267,67),p(307,34),p(333,24),p(353,24)},
 }
 Land.outline={}
 for _,pair in {
  {-254,-219},{-202,-250},{-132,-262},{-81,-309},{-43,-338},{-10,-320},{34,-276},{110,-296},
- {219,-255},{251,-224},{267,-147},{253,-73},{272,-27},{321,-7},{365,1},{372,38},
- {310,81},{264,112},{273,153},{238,222},{144,250},{76,268},{10,264},{-79,258},
+ {219,-255},{251,-224},{267,-147},{253,-73},{301,-52},{393,-47},{475,-26},{484,37},
+ {418,90},{326,101},{264,112},{273,153},{238,222},{144,250},{76,268},{10,264},{-79,258},
  {-156,255},{-227,230},{-271,174},{-270,101},{-291,35},{-277,-37},{-251,-90},{-278,-156},
 } do table.insert(Land.outline,p(pair[1],pair[2])) end
 return Land

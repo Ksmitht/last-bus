@@ -34,9 +34,17 @@ local vignette=overlay("Falloff","loading/loadingvignette.png",.76)
 -- concealing the native silhouette. Far trees use the inexpensive crown.
 local storage=game:GetService("ReplicatedStorage")
 local prototypes=storage:WaitForChild("ValleyArt")
-local ready,models={},{}
+local ids=require(storage:WaitForChild("AssetIds"))
+local ready: {[string]:any}={}
+local models={}
 local function prepare(mesh)
- if not mesh:IsA("MeshPart") then return end
+ if not mesh:IsA("MeshPart") and mesh.Name~="Fieldstone" then return end
+ if prototypes:GetAttribute("Size"..mesh.Name) then return end
+ if mesh.Name=="Fieldstone" then
+  for _,suffix in {"Color","Normal","Roughness"} do
+   if not rawget(ids,"Fieldstone"..suffix) then return end
+  end
+ elseif mesh.Name:sub(1,5)=="Stone" and not rawget(ids,mesh.Name) then return end
  local ok,resident=pcall(function()
   local good=true
   game:GetService("ContentProvider"):PreloadAsync({mesh},function(_,status)
@@ -48,6 +56,9 @@ local function prepare(mesh)
 end
 prototypes.ChildAdded:Connect(prepare)
 for _,prototype in prototypes:GetChildren() do task.spawn(prepare,prototype) end
+local finishes=prototypes:WaitForChild("Finishes")
+finishes.ChildAdded:Connect(prepare)
+for _,finish in finishes:GetChildren() do task.spawn(prepare,finish) end
 local function watch(model)
  local fit=model:GetAttribute("Fit")
  if not fit then return end
@@ -60,10 +71,72 @@ Tags:GetInstanceRemovedSignal("ValleyMesh"):Connect(function(model)
  models[model]=nil
 end)
 for _,model in Tags:GetTagged("ValleyMesh") do watch(model) end
+-- Replace shutters only after every required module and the atlas arrive.
+-- The original walls, opening trims and glass stay intact behind the relief.
+local lots={}
+local function watchStone(kit)
+ lots[kit]={origin=kit:GetAttribute("Origin"),trim={}}
+end
+local function clearStone(item)
+ if item.layer then
+  item.layer:Destroy()
+  item.layer=nil
+ end
+ for p,offset in item.trim do
+  if p.Parent then
+   if typeof(offset)=="CFrame" then p.CFrame=offset else p.LocalTransparencyModifier=offset end
+  end
+ end
+ table.clear(item.trim)
+end
+Tags:GetInstanceAddedSignal("Masonry"):Connect(watchStone)
+Tags:GetInstanceRemovedSignal("Masonry"):Connect(function(kit)
+ if lots[kit] then
+  clearStone(lots[kit])
+  lots[kit]=nil
+ end
+end)
+for _,kit in Tags:GetTagged("Masonry") do watchStone(kit) end
+local function dress(kit,item)
+ local stamps=kit:GetChildren()
+ for _,stamp in stamps do if not ready[stamp.Name] then return end end
+ local layer=Instance.new("Folder")
+ layer.Name="Stonework"
+ for _,stamp in stamps do
+  local p=ready[stamp.Name]:Clone()
+  p.Size=stamp:GetAttribute("Size")
+  p.CFrame=stamp:GetAttribute("At")
+  local finish=ready.Fieldstone:Clone()
+  finish.Color=kit:GetAttribute("Tone")
+  finish.Parent=p
+  p.CastShadow=true
+  p.Parent=layer
+ end
+ for _,p in kit.Parent:GetChildren() do
+  if p.Name=="Shutter" or p.Name=="Drip cap" or p.Name=="Corner board" or p.Name=="Quoin" then
+   item.trim[p]=p.LocalTransparencyModifier
+   p.LocalTransparencyModifier=1
+  elseif p.Name=="Fuse guide" or p.Name=="Mount" or p.Name=="Back number" then
+   item.trim[p]=p.CFrame
+   local side=math.sign(item.origin:PointToObjectSpace(p.Position).Z)
+   p.CFrame-=item.origin.LookVector*(side*.57)
+  end
+ end
+ item.layer=layer
+ layer.Parent=kit.Parent
+end
 local nextVisit=0
 local function detail(eye,low,t)
  if t<nextVisit then return end
  nextVisit=t+.45
+ if ready.Fieldstone then
+  for kit,item in lots do
+   local range=low and 82 or 148
+   local distance=(item.origin.Position-eye).Magnitude
+   if kit.Parent and distance<range and not item.layer then dress(kit,item)
+   elseif item.layer and distance>range+24 then clearStone(item) end
+  end
+ end
  for model,item in models do
   local asset=ready[model.Name]
   if not asset or not model.Parent then continue end
@@ -252,7 +325,7 @@ local function frame(dt)
  if accum<(low and .1 or .066) then return end
  dt=accum
  accum=0
- local phase=night:GetAttribute("Phase")
+ local phase=me:GetAttribute("InDepot") and "Lobby" or night:GetAttribute("Phase")
  local hunter=phase=="Night" and night:GetAttribute("Mode")=="Hunter" and me:GetAttribute("Role")=="Keeper"
  moonlight(hunter)
  focus.Enabled=not low and not hunter
@@ -309,6 +382,8 @@ local function frame(dt)
  local skyline=math.clamp((cam.CFrame.LookVector.Y-.07)*3,0,1)
  horizon+=skyline*skyline*(weather=="Fog" and 110 or 325)
  local wanted=(horizon+(45+waves*.36-horizon)*closing+approach*alarm*29)*scale
+ if playing and night:GetAttribute("Map")=="Floodplain" then wanted*=.91 end
+ if playing and night:GetAttribute("RegionEvent")=="Heavy Fog" then wanted=math.min(wanted,math.max(36,wanted*.53),56) end
  if hunter then
   Lighting.FogStart=64
   Lighting.FogEnd=286+waves

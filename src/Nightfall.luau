@@ -40,7 +40,10 @@ local function busPart()
 end
 local V,C,U=Vector3.new,CFrame.new,UDim2.new
 local now=function() return workspace:GetServerTimeNow() end
-local function get(k) return night:GetAttribute(k) end
+local function get(k)
+ if k=="Phase" and me:GetAttribute("InDepot") then return "Lobby" end
+ return night:GetAttribute(k)
+end
 local function mine(k) return me:GetAttribute(k) end
 local function root(p) return p.Character and p.Character:FindFirstChild("HumanoidRootPart") end
 local function clock(n)
@@ -100,18 +103,30 @@ end
 local status=panel(bevel(box(screen,0,0,144,40,ink,.15)),"Status")
 local ss=scaler(status)
 local tally=middle(status,"",0,144,40,15,teal,mono)
--- Pack: battery, noise, keys and walkie.
-local pack=panel(bevel(box(screen,0,0,144,74,ink,.15)),"Pack")
+-- Inventory (the Pack panel): one row per thing you carry. Flashlight with its battery, the keys you hold, the
+-- walkie-talkie, and how much noise you're making. Flashes gold when something is added.
+local pack=panel(bevel(box(screen,0,0,144,116,ink,.15)),"Pack")
 local ps=scaler(pack)
-label(pack,"LIGHT",10,6,48,14,11,muted,mono)
-local cell=bevel(box(pack,58,10,76,6,"36474e"),3)
-local charge=bevel(box(cell,0,0,76,6,gold),3)
-label(pack,"NOISE",10,23,48,14,11,muted,mono)
-local hum=bevel(box(pack,58,27,76,6,"36474e"),3)
-local noise=bevel(box(hum,0,0,0,6,teal),3)
-local held=label(pack,"",10,40,126,15,11,gold,mono)
-held.TextTruncate=Enum.TextTruncate.AtEnd
-local radio=label(pack,"",10,56,126,14,11,teal,mono)
+local inv={seen={keys=-1,walkie=false,battery=nil}}
+inv.flash=new("UIStroke",pack,{Color=color(gold),Thickness=2,Transparency=1})
+label(pack,"INVENTORY",10,5,124,14,11,teal,mono)
+function inv.icon(y,glyph) local l=label(pack,glyph,6,y,20,18,14,paper,plain,center) l.Name="Icon" return l end
+inv.icon(20,"🔦")
+label(pack,"Flashlight",28,21,70,16,12,paper,bold)
+inv.pct=label(pack,"",92,21,44,16,11,gold,mono,Enum.TextXAlignment.Right)
+inv.pct.Name="Charge"
+local cell=bevel(box(pack,28,40,106,5,"36474e"),3)
+local charge=bevel(box(cell,0,0,106,5,gold),3)
+inv.icon(50,"🔑")
+local held=label(pack,"",28,51,110,28,12,gold,plain)
+held.Name="Keys" held.TextWrapped=true held.TextScaled=true held.TextYAlignment=Enum.TextYAlignment.Top
+new("UITextSizeConstraint",held,{MaxTextSize=12,MinTextSize=8})
+inv.radioIcon=inv.icon(79,"📻")
+local radio=label(pack,"",28,80,110,16,12,teal,plain)
+radio.Name="Walkie"
+label(pack,"NOISE",10,99,44,12,10,muted,mono)
+local hum=bevel(box(pack,54,103,80,5,"36474e"),3)
+local noise=bevel(box(hum,0,0,0,5,teal),3)
 local gear=panel(bevel(new("TextButton",screen,{BackgroundColor3=color(ink),BackgroundTransparency=.15,Size=U(0,40,0,40),
  Text="⚙",Font=bold,TextSize=20,TextColor3=color(paper),BorderSizePixel=0,AutoButtonColor=true})),"Settings")
 local gs2=scaler(gear)
@@ -199,10 +214,11 @@ button("Call")
 button("Prev")
 button("Next")
 button("Fly")
+button("Seat")
 local map=panel(bevel(box(screen,0,0,510,520,ink,.015),9),"Map")
 map.Visible=false
 local ms=scaler(map)
-label(map,"BRIAR GLEN",22,9,256,36,22,paper)
+label(map,"BRIAR GLEN",22,9,328,36,22,paper).Name="RouteName"
 label(map,"N   ↑",397,10,56,35,17,muted,mono)
 local field=box(map,255,254,0,0)
 -- Roads come from the street points in town.Nav (linked when ≤ 26 studs apart), fitted to the map card. Built from
@@ -295,6 +311,17 @@ local function buildMap()
  layer=new("Frame",field,{Name="Town",BackgroundTransparency=1,Size=U(0,0,0,0),ZIndex=0})
  valley(layer,mapPos,mapScale)
  roads(layer,mapPos,mapScale,12)
+ local region=town:FindFirstChild("Expansion")
+ region=region and region:FindFirstChild("Regions")
+ for _,part in region and region:GetChildren() or {} do
+  if part.Name~="Gate" or part.Position.Y<0 then continue end
+  local tag=label(layer,"↓ "..part:GetAttribute("Destination"),0,0,82,16,12,teal,bold,center)
+  tag.AnchorPoint=Vector2.new(.5,.5)
+  tag.Position=mapPos(part.Position)
+  tag.Name="Passage"
+  tag:SetAttribute("ClosedOn",part:GetAttribute("ClosedOn"))
+  tag.TextStrokeTransparency=.15
+ end
  for i,n in names do
   local relay=relays:FindFirstChild(n)
   local l=label(layer,string.upper(n),0,0,200,16,13,muted,mono,center)
@@ -329,7 +356,7 @@ end
 buildMap()
 task.spawn(function()
  local missing=false
- for _,n in {"Nav","Relays","Cabinets","Marks"} do
+ for _,n in {"Nav","Relays","Cabinets","Marks","Expansion"} do
   if not town:FindFirstChild(n) then missing=true town:WaitForChild(n,60) end
  end
  if missing then buildMap() end
@@ -339,8 +366,28 @@ closeMap.Activated:Connect(function() map.Visible=false end)
 local dots={}
 local here=dot(field,11,paper)
 new("UIStroke",here,{Color=color(ink),Thickness=2})
-middle(map,"●  You      ◆  Relay      ■  Repair      +  Rescue",473,510,20,15,paper,plain)
-middle(map,"Fuse boxes show once you're near, a teammate pings them, or they're fixed.",494,510,17,13,gold,plain)
+middle(map,"●  You    ◆  Relay    ■  Repair    +  Rescue    ↓  Passage",473,510,20,15,paper,plain).Name="Legend"
+middle(map,"Fuse boxes show once you're near, a teammate pings them, or they're fixed.",494,510,17,13,gold,plain).Name="MapTip"
+do
+ local plan=box(field,0,0,0,0)
+ plan.Name="LowerLine"
+ plan.Visible=false
+ plan.ZIndex=0
+ for _,z in {-34,34} do
+  box(plan,-156,z*2.8-6,312,12,"365453")
+ end
+ for x=-1,1 do box(plan,x*156-6,-95,12,190,"365453") end
+ for i,n in {"Hospital","Sewers","Police","School","Bunker","Cemetery"} do
+  local x=((i-1)%3-1)*156
+  local sign=i<=3 and -1 or 1
+  local y=sign*95
+  local room=bevel(box(plan,x-54,y-54,108,108,"264448"),6)
+  middle(room,n:upper(),13,108,18,14,paper)
+  local street=({"West Market","Juniper","East Market","West Willow","East Willow","Churchyard"})[i]
+  label(plan,"↑ "..street,x-69,sign*167-10,138,20,13,teal,bold,center)
+ end
+ label(plan,"Mill Rd   •   East Rd",-78,-201,156,16,12,teal,plain,center)
+end
 -- Settings: Low quality (manual, default off everywhere), Reduce flicker, Captions and a Brightness slider. The last three are
 -- saved per player on the server and published back as LocalPlayer attrs (Graphics/Atmos read them too).
 local settings=panel(bevel(box(screen,0,0,300,326,ink,.03),9),"SettingsPanel")
@@ -383,6 +430,19 @@ for i=1,5 do new("Frame",slats,{BackgroundColor3=Color3.new(),BackgroundTranspar
 local pinged={}
 local function updateMap(pos,known)
  local t=os.clock()
+ local below=pos.Y< -100
+ local route=get("Map") or "Briar Glen"
+ layer.Visible=not below
+ field.LowerLine.Visible=below
+ map.RouteName.Text=below and "LOWER LINE" or route:upper()
+ map.Legend.Text=below and "●  You     •  Teammate     ↑  Exit to street" or "●  You    ◆  Relay    ■  Repair    +  Rescue    ↓  Passage"
+ map.MapTip.Text=below and "Avoid the green spills. All exits lead back to town." or "Fuse boxes show once you're near, a teammate pings them, or they're fixed."
+ for _,tag in layer:GetChildren() do
+  if tag.Name=="Passage" then tag.Visible=tag:GetAttribute("ClosedOn")~=route end
+ end
+ local function project(v)
+  return below and U(0,v.X*156/72,0,v.Z*2.8) or mapPos(v)
+ end
  for p,m in markers do
   local mode=p:GetAttribute("Mode")
   m.Visible=known(p)
@@ -393,11 +453,11 @@ local function updateMap(pos,known)
  end
  local depot=layer and layer:FindFirstChild("Depot")
  if depot then depot.TextColor3=color(get("Power")==3 and gold or muted) end
- here.Position=mapPos(pos)
+ here.Position=project(pos)
  for _,m in dots do m.Visible=false end
  for _,p in Players:GetPlayers() do
   local r=root(p)
-  if p==me or not r or p:GetAttribute("Role")=="Keeper" then continue end
+  if p==me or not r or (r.Position.Y< -100)~=below or p:GetAttribute("Role")=="Keeper" then continue end
   if not dots[p] then dots[p]=label(field,"",0,0,22,22,23,teal,bold,center) end
   local st=p:GetAttribute("Status")
   if st~="Playing" and st~="Down" then continue end
@@ -406,13 +466,16 @@ local function updateMap(pos,known)
   d.Text=down and "+" or "•"
   d.TextColor3=color(down and alert or teal)
   d.Visible=true
-  d.Position=mapPos(r.Position)-U(0,11,0,11)
+  d.Position=project(r.Position)-U(0,11,0,11)
  end
 end
 Players.PlayerRemoving:Connect(function(p) if dots[p] then dots[p]:Destroy() dots[p]=nil end end)
 local flashlight=new("Part",workspace,{Name="Torch",Anchored=true,CanQuery=false,CanTouch=false,CanCollide=false,Size=V(.1,.1,.1),Transparency=1})
 local spot=new("SpotLight",flashlight,{Face=Enum.NormalId.Front,Color=color("ffeac4"),Angle=67,Range=57,Brightness=2.4,Shadows=true})
 local shade=new("ColorCorrectionEffect",Lighting,{Name="Night vision"})
+local G={lockHint=nil,queue={},tipUntil=0,current=nil,tip=nil} -- lockHint = {id, where, holder, untilClock}
+-- The bus on film: leaving the depot, the window seat after boarding, the drive that ends the night.
+G.bus=require(script.Parent:WaitForChild("BusRide"))
 local pulse,flash,running,specIndex=0,true,false,1
 local pulseGoal=0
 -- Ghost camera (out or on the bus): free flight, watch only. Keyboard WASD + Q/E + right mouse, pad sticks + triggers,
@@ -564,7 +627,12 @@ local function action(which)
  if watching() then
   if which=="lamp" or which=="fly" then
    freeCam=not freeCam
+   G.bus.free=freeCam
    flyCF=nil
+   return
+  end
+  if which=="seat" then
+   if freeCam then freeCam=false G.bus.free=false flyCF=nil Input.MouseBehavior=Enum.MouseBehavior.Default G.bus.seated=true else G.bus.toggle() end
    return
   end
   if freeCam then return end
@@ -590,7 +658,7 @@ local function action(which)
  elseif which=="ping" then ping()
  elseif which=="run" then sprint(not running) end
 end
-for n,b in {Map="map",Light="lamp",Ping="ping",Run="run",Leave="leave",Strike="strike",Blackout="blackout",Call="call",Prev="prev",Next="next",Fly="fly"} do
+for n,b in {Map="map",Light="lamp",Ping="ping",Run="run",Leave="leave",Strike="strike",Blackout="blackout",Call="call",Prev="prev",Next="next",Fly="fly",Seat="seat"} do
  allButtons[n].Activated:Connect(function() action(b) end)
 end
 -- Tests (and other local scripts) can press a HUD action: gui.Action:Fire("fly").
@@ -686,14 +754,19 @@ end
 gear.Activated:Connect(function() openSettings(not settings.Visible) end)
 closeSettings.Activated:Connect(function() openSettings(false) end)
 local K=Enum.KeyCode
+local paperNote={} -- the "how to win" paper (see "How-to-win paper" below): open(on), isOpen()
 Input.InputBegan:Connect(function(k,processed)
  local code=k.KeyCode
+ if mine("SecurityFeed") or mine("Venting") or mine("ConcourseOpen") then return end
+ if paperNote.open and not processed and (code==K.N or code==K.DPadDown) and get("Phase")=="Night" then paperNote.open(not paperNote.isOpen()) return end
+ if paperNote.isOpen and paperNote.isOpen() and (code==K.ButtonB or code==K.Return or code==K.Escape) then paperNote.open(false) return end
  if hiding and (code==K.E or code==K.ButtonB) then leave() return end
  if processed then return end
  if k.UserInputType==Enum.UserInputType.MouseButton1 and isKeeper() and mine("Status")=="Playing" and not map.Visible then strike() return end
  if freeCam and watching() and (code==K.Q or code==K.E or code==K.ButtonL1 or code==K.ButtonR1) then return end
  if code==K.F or code==K.ButtonY then action("lamp")
- elseif code==K.C or code==K.ButtonX then if isKeeper() then action("call") end
+ elseif code==K.C or code==K.ButtonX or code==K.V then
+  if watching() then if code~=K.C and G.bus.riding() then action("seat") end elseif code~=K.V and isKeeper() then action("call") end
  elseif code==K.M or code==K.ButtonB then action("map")
  elseif code==K.G or code==K.DPadUp then action("ping")
  elseif code==K.ButtonR2 then action("strike")
@@ -774,8 +847,7 @@ function showUnleashed()
 end
 end
 -- Guidance state and functions (filled in further down, see "Guidance").
-local guide,updateMarker,tip,minimal,holdWord
-local G={lockHint=nil,queue={},tipUntil=0,current=nil,tip=nil} -- lockHint = {id, where, holder, untilClock}
+local guide,updateMarker,tip,minimal,holdWord,pressWord
 local function capturedNear(p,pos)
  local cam=workspace.CurrentCamera
  if p==me or not cam or typeof(pos)~="Vector3" then return end
@@ -789,6 +861,7 @@ local function capturedNear(p,pos)
  end
 end
 signal.OnClientEvent:Connect(function(kind,a,b,c)
+ if me:GetAttribute("InDepot") then return end
  if kind=="News" then toast(a)
  elseif kind=="Door" then if a then Score.door(a,b) end
  elseif kind=="Glass" and a then
@@ -799,6 +872,18 @@ signal.OnClientEvent:Connect(function(kind,a,b,c)
    if not reduced() then jolt=.38 end
    toast("Something is at the window…",2.5)
   end
+ elseif kind=="Breach" and typeof(a)=="CFrame" then
+  -- He came through a window or a door (the pieces and the noise are Breach.client's).
+  local cam=workspace.CurrentCamera
+  if cam and (cam.CFrame.Position-a.Position).Magnitude<34 then
+   if not reduced() then jolt=math.max(jolt,.42) end
+   if not isKeeper() then toast(b=="Glass" and "He's through the window. RUN!" or "He broke the door down. RUN!",3) end
+  end
+ elseif kind=="Brush" then
+  -- His opening charge reached you. No harm done, this time.
+  flashScreen(.3)
+  if not reduced() then jolt=math.max(jolt,.6) end
+  toast("He let you go. He won't next time.",4)
  elseif kind=="Power" or kind=="Click" then if a then Score.switch(a,kind=="Power") end
  elseif kind=="Trip" then if a then Score.switch(a,false) end
  elseif kind=="Unleashed" then
@@ -832,6 +917,19 @@ signal.OnClientEvent:Connect(function(kind,a,b,c)
   if tip then tip("locked","Locked doors need their key. Follow the marker to it.") end
  elseif kind=="Captured" then capturedNear(a,b)
  elseif kind=="Ping" then showPing(a,b)
+ elseif kind=="Sensed" then
+  -- Hunter mode: the Night Caller player just felt where you are (every 10 s, for 2 s).
+  if type(Score.sensed)=="function" then Score.sensed() end
+  toast("He senses you…",2)
+  gui:SetAttribute("SensedAt",os.clock())
+ elseif kind=="Sense" then
+  -- You (the Night Caller player) feel every survivor in the open for a moment: a hot pulse at the screen edge.
+  if type(Score.sense)=="function" then Score.sense() end
+  local pulse=fx:FindFirstChild("SensePulse") or new("Frame",fx,{Name="SensePulse",Size=U(1,0,1,0),BorderSizePixel=0,
+   BackgroundColor3=Color3.fromRGB(255,110,60),BackgroundTransparency=1,ZIndex=2})
+  pulse.BackgroundTransparency=.82
+  game:GetService("TweenService"):Create(pulse,TweenInfo.new(.7,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{BackgroundTransparency=1}):Play()
+  gui:SetAttribute("SensePulses",(gui:GetAttribute("SensePulses") or 0)+1)
  elseif kind=="Hide" then startHiding(a)
  elseif kind=="Unhide" then stopHiding()
  elseif kind=="Blackout" and typeof(a)=="Vector3" then
@@ -848,16 +946,19 @@ local captionLines,captionOrder={},0
 do
 -- Captions (Score.onCue from the sound mix): one line per cue, newest at the bottom, gone after 4 s.
 local cueText={Door="A door creaks",Glass="Tapping on glass",Footsteps="Footsteps",Growl="A low growl",Breath="Heavy breathing",
- Whisper="A whisper at your ear",Mimic="A voice calls out",Crows="Crows burst into the air",Phone="A phone rings",Alarm="A car alarm wails",
+ Whisper="A rasp at your ear",Mimic="A voice calls out",Crows="Crows burst into the air",Phone="A phone rings",Alarm="A car alarm wails",
+ Help='Someone calls “Help me!”',Scratch="Claws scrape the glass",Retreat="Footsteps fade away",Stare="Two clicks and a rising growl",
  Dog="A dog barks",Howl="A distant howl",Lamp="A streetlight pops",Blackout="The lights die",Siren="A siren wails",Horn="The bus horn sounds",
  Captured="Someone cries out",Ping="Ping",Walkie="Walkie static",Heartbeat="Your heartbeat pounds",Switch="A switch clunks",Power="Power hums back on",
  Splash="Splashing through water",Unleashed="A deep groan rolls across the whole town",
  Lunge="Something lunges",Grab="Claws seize someone",Drag="Something is dragged across the ground",Collapse="A body hits the ground",
  Crawl="Someone crawls",Groan="A long groan echoes through the valley",Shriek="A piercing shriek",
- Click="Wet clicking in the dark",Rattle="Something rattles a hiding place",Taken="A far, long cry fades into the mist",
+ Click="A jaw clicks twice",Rattle="Something rattles a hiding place",Taken="A far, long cry fades into the mist",
  Rattling="A locked door rattles",Locked="A locked door rattles",Fuse="A fuse snaps into place",Relay="A relay lever clanks",Jump="Feet land hard",
  Wade="Wading through water",Battery="Your flashlight flickers low",Key="Keys jingle",Scream="A scream in the distance",Thud="A heavy thud",
- Scrape="Something scrapes the ground",Creak="Floorboards creak",Knock="Knocking"}
+ Scrape="Something scrapes the ground",Creak="Floorboards creak",Knock="Knocking",
+ Plea="A voice pleads, then breaks into a roar",Bawl="A roaring scream echoes",Spark="Sparks crack from a fuse box",
+ Bolt="A bolt slides",Gate="An iron gate grinds open",Patrol="Heavy footsteps on stone"}
 local function direction(pos)
  local cam=workspace.CurrentCamera
  if typeof(pos)~="Vector3" or not cam then return nil end
@@ -896,30 +997,57 @@ me:GetAttributeChangedSignal("Keys"):Connect(function()
  if #k>#heldKeys then Score.keys() toast("Picked up a key.",2.5) end
  heldKeys=k
 end)
--- The Night Caller player's view of survivors (local Highlights): a soft warm glow on survivors within 140 studs that
--- he could actually see (Occluded depth), brighter when their flashlight is on; through walls (AlwaysOnTop, named
--- "Revealed") while they are Revealed (Blackout, or sprinting / wading / loud near him). At most 24 (engine limit 31).
-local marks={}
+-- The Night Caller player's view of survivors. Survivors are INVISIBLE to him (local transparency) unless they are
+-- within Reveal.See studs of him, Revealed (sprinting, wading or loud, or a Blackout) or Sensed (the 10 s pulse).
+-- Close ones get a soft warm glow (Occluded depth), brighter when their flashlight is on; Revealed / Sensed ones show
+-- through walls (AlwaysOnTop, named "Revealed"). At most 24 Highlights (engine limit 31).
+local marks={cloaked={}}
 local function updateReveals()
  local keeper=isKeeper() and mine("Status")=="Playing"
+ local mr=root(me)
  local cam=workspace.CurrentCamera
- local eye=cam and cam.CFrame.Position
+ local eye=(mr and mr.Position) or (cam and cam.CFrame.Position)
+ local see=(Config.Reveal or {}).See or 25
+ local cloaked=marks.cloaked
+ local function cloak(c,on)
+  local v=on and 1 or 0
+  for _,o in c:GetDescendants() do
+   if (o:IsA("BasePart") or o:IsA("Decal")) and o.LocalTransparencyModifier~=v then o.LocalTransparencyModifier=v end
+  end
+ end
  local list={}
+ local unseen=0
  for _,p in Players:GetPlayers() do
   local c=p.Character
   local r=c and c:FindFirstChild("HumanoidRootPart")
   local st=p:GetAttribute("Status")
-  local revealed=p:GetAttribute("Revealed")==true
+  local revealed=p:GetAttribute("Revealed")==true or p:GetAttribute("Sensed")==true
+  local hideIt=false
   if keeper and p~=me and r and eye and p:GetAttribute("Role")~="Keeper" and (st=="Playing" or st=="Down") then
    local d=(r.Position-eye).Magnitude
-   if revealed or (d<=140 and p:GetAttribute("Hiding")~=true) then table.insert(list,{p=p,c=c,d=d,revealed=revealed}) end
+   if revealed or d<=see then
+    if p:GetAttribute("Hiding")~=true then table.insert(list,{p=p,c=c,d=d,revealed=revealed}) end
+   else
+    hideIt=true
+   end
+  end
+  if hideIt then
+   if cloaked[p] and cloaked[p]~=c and cloaked[p].Parent then cloak(cloaked[p],false) end
+   cloaked[p]=c
+   cloak(c,true)
+   unseen+=1
+  elseif cloaked[p] then
+   if cloaked[p].Parent then cloak(cloaked[p],false) end
+   cloaked[p]=nil
   end
  end
+ for p in cloaked do if not p.Parent then cloaked[p]=nil end end
+ gui:SetAttribute("Unseen",unseen)
  table.sort(list,function(a,b) return a.d<b.d end)
  local want={}
  for i,v in list do if i<=24 then want[v.p]=v end end
  for p,h in marks do
-  if not want[p] or h.Parent~=want[p].c then h:Destroy() marks[p]=nil end
+  if p~="cloaked" and (not want[p] or h.Parent~=want[p].c) then h:Destroy() marks[p]=nil end
  end
  for p,v in want do
   local h=marks[p]
@@ -978,6 +1106,16 @@ local function keyTarget(id)
  end
  return nil,"somewhere in town"
 end
+-- The box by the spawn that is always live (Night attr FirstFuse): the first job of the night while it still needs fixing,
+-- unless they have already gone somewhere else.
+function G.firstFuse(r)
+ local name=get("FirstFuse")
+ local at=get("OpeningAt")
+ if typeof(name)~="string" or name=="" or (get("Power") or 0)>0 or (typeof(at)=="number" and now()-at>90) then return nil end
+ local part=cabinets:FindFirstChild(name)
+ if not part or part:GetAttribute("Mode")~="Ready" or not r or (part.Position-r.Position).Magnitude>130 then return nil end
+ return part
+end
 -- Picks the goal: {part, step, title, note (extra), label (for the marker)} or nil.
 local function pickGoal(r)
  local best,bd=nil,math.huge
@@ -1005,11 +1143,42 @@ local function pickGoal(r)
   end
  end
  local stop=busPart()
+ -- The castle nights: after the third relay the bus key comes first, then the bus.
+ if (get("Power") or 0)>=3 and get("CastleOn")==true and get("BusUnlocked")~=true then
+  local left=climax and "BUS LEAVES IN "..clock((get("ClimaxEnd") or now())-now()) or "THE GATE IS OPEN"
+  if mine("BusKey")==true and stop then
+   return {part=stop,step="3",title="Bring the bus key to the bus!",note=left.."  •  "..(get("Bus") and "UNLOCK IT" or "BUS STOP"),label="Bus"}
+  end
+  local holder=get("KeyHolder")
+  if typeof(holder)=="string" and holder~="" and stop then
+   return {part=stop,step="3",title="Get to the bus: "..holder.." has the key",note=left,label="Bus stop"}
+  end
+  local model=town:FindFirstChild("Bus Key")
+  local key=model and model:FindFirstChild("Bus key")
+  local marks=town:FindFirstChild("Marks")
+  local gate=marks and marks:FindFirstChild("CastleGate")
+  if key then
+   G.night=G.night or {}
+   local round=get("Round") or 0
+   if gate and (gate.Position-r.Position).Magnitude<16 then G.night[round]=true end
+   if key:GetAttribute("Dropped")==true then
+    return {part=key,step="3",title="Pick up the dropped bus key",note=left,label="Bus key"}
+   end
+   if gate and not G.night[round] then
+    return {part=gate,step="3",title="Go to the castle: the bus key is inside",note=left.."  •  TOP FLOOR",label="Castle gate"}
+   end
+   return {part=key,step="3",title="Find the bus key: castle, top floor",note=left.."  •  BOLT A ROOM TO HIDE",label="Bus key"}
+  end
+ end
  if (get("Power") or 0)>=3 and stop then
   local title=climax and "THE BUS LEAVES IN "..clock((get("ClimaxEnd") or now())-now()):gsub("^0","") or (get("Bus") and "Board the bus!" or "Get to the bus stop")
   return {part=stop,step="3",title=title,note=get("Bus") and "BOARD NOW" or "BUS IN "..clock((get("Arrival") or 0)-now()),label=get("Bus") and "Board" or "Bus stop"}
  end
  local need=get("Need") or 0
+ local first=G.firstFuse(r)
+ if first then
+  return {part=first,step="1",title="Get the nearest fuse box running",note="BEFORE HE COMES BACK",label="Fuse box"}
+ end
  for p in markers do
   if not p.Parent or p:GetAttribute("Mode")~="Ready" then continue end
   if p.Parent==relays then
@@ -1036,6 +1205,10 @@ function tip(id,text)
  if tipsShown[id] or minimal() or (tonumber(mine("TotalEscapes")) or 0)>0 then return end
  tipsShown[id]=true
  table.insert(G.queue,text)
+end
+function pressWord()
+ local k=Input.PreferredInput
+ return k==Enum.PreferredInput.Touch and "Tap" or k==Enum.PreferredInput.Gamepad and "Press X" or "Press E"
 end
 function holdWord()
  local k=Input.PreferredInput
@@ -1220,6 +1393,7 @@ local function follow(cam,dt)
  if #targets==0 then specCF=nil cinematic(cam) return "Waiting for the next bus" end
  local target=targets[(specIndex-1)%#targets+1]
  local r=root(target)
+ gui:SetAttribute("Watching",target.UserId) -- Afterlife.client aims its hints at them
  local eye=r.Position+V(0,2.4,0)
  local offset=r.CFrame.LookVector*-8+V(0,2,0)
  local filter=RaycastParams.new()
@@ -1291,6 +1465,155 @@ local function inputKind()
  local p=Input.PreferredInput
  return p==Enum.PreferredInput.Touch and "touch" or p==Enum.PreferredInput.Gamepad and "pad" or "keys"
 end
+-- How-to-win paper: a handwritten note that explains, step by step, how to win and how to stay alive. It never comes up
+-- by itself: open it with N, D-pad down or the Note button; close with Got it. Survivors and the Night Caller player get
+-- different pages.
+paperNote.button=panel(bevel(new("TextButton",screen,{BackgroundColor3=color(ink),BackgroundTransparency=.15,Size=U(0,40,0,40),
+ Text="📜",Font=bold,TextSize=20,TextColor3=color(paper),BorderSizePixel=0,AutoButtonColor=true,Visible=false})),"NoteButton")
+paperNote.scale=scaler(paperNote.button)
+-- Built inside its own function: Nightfall is near Luau's 200-locals limit at the top level.
+;(function()
+ local inkC,red,amber="2b2620","9b1d12","a3520c"
+ local hand,marker,scrawl=Enum.Font.PatrickHand,Enum.Font.PermanentMarker,Enum.Font.IndieFlower
+ local dim=new("Frame",fx,{Name="HowToWin",BackgroundColor3=color("000000"),BackgroundTransparency=.4,BorderSizePixel=0,
+  Size=U(1,0,1,0),Visible=false,Active=true,ZIndex=60})
+ local W0,H0=980,540
+ local sheet=new("Frame",dim,{Name="Paper",AnchorPoint=Vector2.new(.5,.5),Position=U(.5,0,.5,0),Size=U(0,W0,0,H0),
+  BackgroundColor3=color("f2e8cf"),BorderSizePixel=0,ZIndex=61})
+ local sheetScale=scaler(sheet)
+ new("UIGradient",sheet,{Rotation=70,Color=ColorSequence.new({ColorSequenceKeypoint.new(0,color("fbf4e2")),
+  ColorSequenceKeypoint.new(.6,color("efe2c3")),ColorSequenceKeypoint.new(1,color("dccb9f"))})})
+ new("UIStroke",sheet,{Color=color("b5a272"),Thickness=1.5})
+ local function z(o,n) o.ZIndex=n or 62 return o end
+ -- Ruled lines and a margin, like a page torn from a notebook; two strips of tape hold it up.
+ for y=96,H0-30,26 do z(box(sheet,14,y,W0-28,1,"9fb5c9",.62)) end
+ z(box(sheet,W0/2,92,2,H0-150,"c98d86",.45))
+ for _,t in {{-34,-12,-14},{W0-92,-10,12}} do
+  z(new("Frame",sheet,{BackgroundColor3=color("f7f1dc"),BackgroundTransparency=.25,BorderSizePixel=0,Size=U(0,126,0,30),
+   Position=U(0,t[1],0,t[2]),Rotation=t[3]}),64)
+ end
+ local function text(parent,str,x,y,w,h,size,tint,font,align)
+  local l=z(label(parent,str,x,y,w,h,size,tint,font,align))
+  l.RichText=true l.TextWrapped=true l.TextYAlignment=Enum.TextYAlignment.Top
+  return l
+ end
+ local title=text(sheet,"",24,14,W0-48,40,34,red,marker,center)
+ local sub=text(sheet,"",40,56,W0-80,28,19,inkC,scrawl,center)
+ local columns={}
+ for i,x in {34,W0/2+24} do
+  local col=z(new("ScrollingFrame",sheet,{Name="Column"..i,BackgroundTransparency=1,BorderSizePixel=0,Position=U(0,x,0,92),
+   Size=U(0,W0/2-58,0,H0-150),CanvasSize=U(0,0,0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=4,
+   ScrollBarImageColor3=color("8c7a52"),ScrollingDirection=Enum.ScrollingDirection.Y}))
+  new("UIListLayout",col,{Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder})
+  columns[i]=col
+ end
+ local order=0
+ local function clearColumns()
+  for _,col in columns do for _,o in col:GetChildren() do if not o:IsA("UIListLayout") then o:Destroy() end end end
+ end
+ local function heading(col,str)
+  order+=1
+  local l=text(col,str,0,0,380,26,22,red,marker)
+  l.LayoutOrder=order
+ end
+ local function row(col,mark,str)
+  order+=1
+  local f=z(new("Frame",col,{BackgroundTransparency=1,Size=U(1,-8,0,0),AutomaticSize=Enum.AutomaticSize.Y,LayoutOrder=order}))
+  text(f,mark,0,0,26,22,mark=="•" and 20 or 19,mark=="•" and inkC or red,mark=="•" and hand or marker)
+  local body=text(f,str,28,0,0,0,17,inkC,hand)
+  body.Size=U(1,-28,0,0) body.AutomaticSize=Enum.AutomaticSize.Y
+ end
+ local foot=text(sheet,"",34,H0-44,560,26,17,inkC,scrawl)
+ local gotIt=z(bevel(new("TextButton",sheet,{Name="GotIt",Text="GOT IT",Font=marker,TextSize=22,TextColor3=color(red),
+  BackgroundColor3=color("f6eed8"),BorderSizePixel=0,Size=U(0,150,0,42),Position=U(0,W0-184,0,H0-56),Rotation=2,AutoButtonColor=true,Modal=true}),6),63)
+ new("UIStroke",gotIt,{Color=color(red),Thickness=2.5,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
+ local function hi(s) return '<font color="#'..amber..'">'..s..'</font>' end
+ local function fill()
+  clearColumns()
+  order=0
+  local kind=inputKind()
+  local use=kind=="touch" and "tap and hold" or kind=="pad" and "hold X" or "hold E"
+  local light=kind=="touch" and "the Light button" or kind=="pad" and "Y" or "F"
+  local climaxText=string.format("%d seconds",Config.Climax or 90)
+  local rescue=(Config.Rescue and Config.Rescue.Window) or 50
+  if isKeeper() then
+   title.Text="YOU ARE THE NIGHT CALLER"
+   sub.Text="They want the lights back on and a seat on the last bus. Don't let them have either."
+   heading(columns[1],"HOW YOU WIN")
+   row(columns[1],"1","Take "..hi("every survivor").." before the last bus leaves with them.")
+   row(columns[1],"2","Find them. You only see survivors "..hi("right next to you")..". Anyone who "..hi("runs").." glows through the walls, and so does anyone wading or loud near you. Every "..((Config.Sense or {}).Every or 10).." seconds you "..hi("sense").." everyone in the open.")
+   row(columns[1],"3",hi("Strike").." ("..(kind=="touch" and "the Strike button" or kind=="pad" and "RT" or "click")..") when you're close. The first hit knocks them down. Hit them again, or leave them down too long, and the mist takes them.")
+   row(columns[1],"4","They must fix the fuse boxes and switch on "..hi("three relays")..". When the third relay comes on, "..(get("CastleOn")==true and "the castle opens and whoever takes the "..hi("bus key").." starts the "..climaxText.." run. Catch them and they drop it." or "the bus leaves in "..climaxText..". Guard the relays and the bus stop."))
+   heading(columns[2],"YOUR POWERS")
+   row(columns[2],"•",hi("Blackout").." ("..(kind=="touch" and "button" or kind=="pad" and "LT" or "Q").."): the lamps near survivors die and you see where they are.")
+   row(columns[2],"•",hi("Call").." ("..(kind=="touch" and "button" or kind=="pad" and "X" or "C").."): throw a voice into the fog to lure them to you.")
+   row(columns[2],"•","Downed survivors crawl to their team, and a teammate can help them up. Come back for them.")
+   row(columns[2],"•","They hide in closets and under beds. Check the houses near where they vanished.")
+   row(columns[2],"•","The "..hi("map").." ("..(kind=="touch" and "Map button" or kind=="pad" and "B" or "M")..") shows the relays and the bus stop.")
+  else
+   title.Text="HOW TO SURVIVE THE NIGHT"
+   sub.Text="The last bus is the only way out of Briar Glen. This is how you get on it."
+   heading(columns[1],"HOW TO WIN")
+   row(columns[1],"1","Search the houses for the "..hi("amber fuse boxes")..". Walk up, "..(kind=="touch" and "tap" or kind=="pad" and "press X" or "press E").." and win a "..hi("quick repair game").." (skill check, wires, lights or a steady hand). A failed one sparks loudly. The panel at the top right counts what each district still needs.")
+   row(columns[1],"2","A door is "..hi("locked").."? Its key is in town: follow the gold marker and pick it up. A "..hi("lockpick")..", if you find one, opens ordinary locks too.")
+   row(columns[1],"3","When every fuse box in a district is fixed, find that district's "..hi("relay").." outside and switch it on. Its streetlights come back on.")
+   row(columns[1],"4","Do it in "..hi("all three districts")..": Market, Juniper and Willow.")
+   if get("CastleOn")==true then
+    row(columns[1],"5","The third relay opens the "..hi("castle")..". Climb to the top floor and take the "..hi("bus key")..". Then you have "..climaxText.." to unlock the bus and get on. Caught? You drop the key.")
+   else
+    row(columns[1],"5","When the third relay comes on, the "..hi("last bus").." comes. You have "..climaxText.." to reach the stop and get on. Everyone on the bus wins.")
+   end
+   heading(columns[2],"STAYING ALIVE")
+   row(columns[2],"•","Lost? Follow the "..hi("gold marker")..". The card at the top always says what to do next. The map ("..(kind=="touch" and "Map button" or kind=="pad" and "B" or "M")..") shows it too.")
+   if get("Mode")=="Hunter" then
+    row(columns[2],"•","He can't see you from far off unless you "..hi("run")..". Every "..((Config.Sense or {}).Every or 10).." seconds he "..hi("senses").." everyone in the open. Hiding keeps you off it.")
+   else
+    row(columns[2],"•","Noise brings him. He appears and "..hi("stares")..". Freeze, kill your light or break his sight and he may leave. Run, and he attacks.")
+   end
+   row(columns[2],"•","He's close? "..hi("Hide").." in a closet or under a bed ("..use.."), or "..hi("bolt").." a castle room. Chased? Jump by a low fence or broken window to "..hi("vault")..". Sprinting? Hold "..(kind=="touch" and "the "..hi("Look back").." button." or (kind=="pad" and "R3" or "C").." to "..hi("look back").."."))
+   row(columns[2],"•","Caught once, you "..hi("fall and crawl")..". A teammate must "..use.." on you within "..rescue.." seconds to get you up. Caught twice, he takes you.")
+   row(columns[2],"•","Voices calling from the fog are "..hi("him")..". Don't follow them.")
+   row(columns[2],"•","Your "..hi("flashlight").." ("..light..") drains. Pick up batteries. A "..hi("walkie-talkie").." lets your team hear you anywhere. Your inventory shows what you carry.")
+   if get("Mode")~="Hunter" then
+    row(columns[2],"•","Within "..math.ceil((Config.Unleash or 540)/60).." minutes he hunts you freely. Each "..hi("relay").." brings that forward.")
+   end
+  end
+  foot.Text=kind=="touch" and "Tap 📜 to read this again." or kind=="pad" and "Press D-pad down to read this again." or "Press N to read this again."
+  local vp=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280,720)
+  sheetScale.Scale=math.clamp(math.min(vp.X*.95/W0,vp.Y*.9/H0),.4,1.3)
+ end
+ local open=false
+ local function setOpen(on)
+  on=on==true and get("Phase")=="Night"
+  if on then fill() end
+  open=on
+  dim.Visible=on
+  gui:SetAttribute("PaperOpen",on)
+  gui:SetAttribute("PaperText",on and (title.Text.." | "..sub.Text) or "")
+  -- For tests: how far the longest column runs past the page (<= 0 means everything fits without scrolling).
+  if on then
+   task.delay(.5,function()
+    local over=-math.huge
+    for _,col in columns do over=math.max(over,col.AbsoluteCanvasSize.Y-col.AbsoluteWindowSize.Y) end
+    gui:SetAttribute("PaperOverflow",math.floor(over/math.max(sheetScale.Scale,.01)))
+   end)
+  end
+  if inputKind()=="pad" then
+   if on then GuiService.SelectedObject=gotIt
+   elseif GuiService.SelectedObject==gotIt then GuiService.SelectedObject=nil end
+  end
+  if on then
+   local target=sheetScale.Scale
+   sheetScale.Scale=target*.9
+   game:GetService("TweenService"):Create(sheetScale,TweenInfo.new(.3,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=target}):Play()
+  end
+ end
+ gotIt.Activated:Connect(function() setOpen(false) end)
+ paperNote.button.Activated:Connect(function() setOpen(not open) end)
+ paperNote.open=setOpen
+ paperNote.isOpen=function() return open end
+ new("BindableEvent",gui,{Name="Paper"}).Event:Connect(function(on) setOpen(on) end)
+end)()
 local shown={}
 -- The Roblox chat window sits top-left on desktop (collapsed by default on touch); centered cards avoid it.
 local TextChat=game:GetService("TextChatService")
@@ -1331,6 +1654,10 @@ local function layout(w,h)
   pack.Position=U(0,w-16-144*s,0,12+(132+48)*s)
   gear.Position=U(0,w-16-144*s-8-40*s,0,12+132*s)
  end
+ -- The note (how-to-win paper) button sits under the settings gear.
+ paperNote.scale.Scale=s
+ -- Compact (phone landscape): beside the gear instead, clear of the touch buttons.
+ paperNote.button.Position=if compact then U(0,w-16-144*s-8-40*s-8*s-40*s,0,12+132*s) else U(0,w-16-144*s-8-40*s,0,12+(132+48)*s)
  if get("Phase")~="Night" then gear.Position=U(0,w-16-40*s,0,12) end
  local cw,ch=chatZone(w,h,touch)
  -- Objective card: top band between the chat window and the district panel when it fits at a readable size,
@@ -1375,6 +1702,11 @@ local function layout(w,h)
  buttons.Size=U(0,frameW,0,math.max(rows*54-8,0))
  local bottom=if touch then (math.min(w,h+58)<=500 and 100 or 222) else 24
  buttons.Position=U(0,w-16-width,0,h-bottom-height)
+ -- The inventory under the status panel shrinks if it would reach the action buttons (tablets in landscape).
+ if not compact and #shown>0 then
+  local room=(h-bottom-height)-8-(12+180*s)
+  ps.Scale=math.clamp(room/116,.55,s)
+ end
 end
 gui:SetAttribute("Layout",true)
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false) end)
@@ -1465,10 +1797,11 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
   lastPhase,lastStatus=phase,status
   map.Visible=false
   sprint(false)
-  if not spectate and freeCam then freeCam=false flyCF=nil Input.MouseBehavior=Enum.MouseBehavior.Default end
+  if not spectate and freeCam then freeCam=false flyCF=nil G.bus.free=false Input.MouseBehavior=Enum.MouseBehavior.Default end
   if playing then
    if r and nightStart then cam.CFrame=CFrame.lookAt(r.Position,r.Position+V(0,0,-1)) end
-   local goalText=isKeeper() and "You are the Night Caller. Take them before the last bus." or "Find amber fuse boxes indoors. Switch on each relay."
+   local goalText=isKeeper() and "You are the Night Caller. Take them before the last bus."
+    or G.firstFuse(r) and "Power's out. The nearest fuse box is right ahead: get it running!" or "Find amber fuse boxes indoors. Switch on each relay."
    local twist=modifierText[get("Modifier") or ""]
    local hard=get("Difficulty")=="Nightmare" and "NIGHTMARE  •  " or ""
    if nightStart and (twist or hard~="") then
@@ -1479,11 +1812,19 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
    end
    setLight(not isKeeper())
   elseif lightSent then setLight(false) flash=true end
+  -- The how-to-win paper closes if you go down or are taken.
+  if paperNote.isOpen and not playing and paperNote.isOpen() then paperNote.open(false) end
   if down and tip then tip("down","You're down. Crawl toward your team: they can help you up.") end
  end
  -- Keepers can't use prompts and hidden players leave with the Exit control, so hide prompts locally for both.
- game:GetService("ProximityPromptService").Enabled=not (hiding or keeper)
- if hiding then
+ -- A shot of the bus takes the screen before anything else does.
+ local shot=G.bus.step(cam,dt)
+ local away=mine("SecurityFeed") or mine("Venting") or mine("ConcourseOpen")
+ game:GetService("ProximityPromptService").Enabled=not (hiding or keeper or shot or mine("FuseOpen") or away)
+ if shot then
+  specCF=nil
+  G.depotRoot=nil
+ elseif hiding then
   local view=hiding:FindFirstChild("View")
   local base=view and view:IsA("Attachment") and view.WorldCFrame or hiding.CFrame
   if not Input.TouchEnabled or Input.MouseEnabled then
@@ -1497,6 +1838,9 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
   cam.CFrame=base*CFrame.Angles(0,math.rad(hideYaw),0)*CFrame.Angles(math.rad(hidePitch),0,0)
  elseif taken and r then
   takenView(cam,dt,r)
+ elseif ((playing or down) and away) or (spectate and mine("SecurityFeed")) then
+  -- Survival owns the view during vent travel and CCTV.
+  specCF=nil
  elseif (playing or down) and r then
   if cam.CameraType~=Enum.CameraType.Custom or cam.CameraSubject~=r.Parent:FindFirstChildOfClass("Humanoid") then
    cam.CameraSubject=r.Parent:FindFirstChildOfClass("Humanoid")
@@ -1509,18 +1853,23 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
    cam.CameraSubject=h
    cam.CameraType=Enum.CameraType.Custom
   end
+  if G.depotRoot~=r then
+   G.depotRoot=r
+   cam.CFrame=CFrame.lookAt(r.Position,r.Position+V(0,-.35,-1))
+  end
  elseif spectate then
   if freeCam then
    goalTitle.Text=fly(cam,dt)
    goalNote.Text=inputKind()=="pad" and "STICKS  •  LT / RT  UP-DOWN  •  Y  FOLLOW" or inputKind()=="touch" and "DRAG LEFT TO MOVE  •  RIGHT TO LOOK"
     or "WASD  •  Q / E  •  RIGHT MOUSE LOOK  •  F  FOLLOW"
   else
-   goalTitle.Text=follow(cam,dt)
-   goalNote.Text=(status=="Escaped" and "ON THE BUS" or "NEXT ROUND SOON").."   •   "..(inputKind()=="pad" and "LB / RB" or inputKind()=="touch" and "PREV / NEXT" or "Q / E").."  SWITCH"
+   local seat,line=nil,nil
+   if status=="Escaped" then seat,line=G.bus.ride(cam,dt,specIndex) end
+   goalTitle.Text=seat or follow(cam,dt)
+   goalNote.Text=(line or status=="Escaped" and "ON THE BUS" or "SPECTATING").."   •   "..(inputKind()=="pad" and "LB / RB" or inputKind()=="touch" and "PREV / NEXT" or "Q / E").."  SWITCH"
    if status=="Waiting" then
-    -- Joined mid-night: you watch until this night ends and join the next one from the lobby.
     goalTitle.Text="Night in progress"
-    goalNote.Text="YOU'LL JOIN THE NEXT ONE IN "..clock((get("Ends") or now())-now()+(Config.Results or 0))
+    goalNote.Text="ENTERING THE DEPOT…"
    end
   end
  elseif inIntro then
@@ -1546,7 +1895,8 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
   if (myHum.CameraOffset-low).Magnitude>.01 then myHum.CameraOffset=myHum.CameraOffset:Lerp(low,1-math.exp(-dt*(down and 5 or 4))) end
  end
  -- The Night Caller player sees his own body in third person (his character stays cloaked on the server).
- drawKeeper(token,dt)
+ -- During the opening shot Stagecraft may be posing the same body itself.
+ if not mine("OpeningCaller") then drawKeeper(token,dt) end
  local mode=token:GetAttribute("Mode")
  local distance=if live and not keeper and mode and mode~="Quiet" then (cam.CFrame.Position-token.Position).Magnitude else 1e5
  Score.setWeather(get("Weather"))
@@ -1560,7 +1910,7 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  local b=battery()
  local sinceBlackout=os.clock()-blackoutAt
  local gentle=reduced()
- local lit=flash and (playing or down) and not keeper and not hiding and (b==nil or b>0) and mine("LightOn")~=false
+ local lit=flash and not away and (playing or down) and not keeper and not hiding and (b==nil or b>0) and mine("LightOn")~=false
   and since>=1.6 and (gentle or sinceBlackout>=1.4)
  spot.Enabled=lit
  local full=tonumber(mine("SkinBrightness")) or 0
@@ -1595,7 +1945,8 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  end
  shade.Brightness=-pulse
  shade.Saturation=down and -.8 or -pulse
- if not down and not hiding then cam.FieldOfView+=((running and 76 or 71)-cam.FieldOfView)*(1-math.exp(-dt*5)) end
+ local filming=inIntro and mine("IntroDone")==false
+ if not down and not hiding and not filming and not G.bus.lens then cam.FieldOfView+=((running and 76 or 71)-cam.FieldOfView)*(1-math.exp(-dt*5)) end
  update+=dt
  if update<.1 then return end
  update=0
@@ -1609,14 +1960,14 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  local energy=mine("Energy") or 100
  if energy<=1 then sprint(false) end
  local lobbyGui=me.PlayerGui:FindFirstChild("LastBusLobby")
- title.Visible=not live and not inIntro and not (phase=="Lobby" and lobbyGui and lobbyGui.Enabled)
+ title.Visible=not live and not inIntro and shot~="film" and not mine("FuseOpen") and not (phase=="Lobby" and lobbyGui and lobbyGui.Enabled)
  if phase~="Results" then res.frame.Visible=false end
  do
   local tall=res.frame.Visible
   title.Size=U(0,528,0,tall and 446 or 268)
   foot.Position=U(0,28,0,tall and 397 or 219)
  end
- local clear=not map.Visible and not settings.Visible and not inIntro
+ local clear=not away and not map.Visible and not settings.Visible and not inIntro and shot~="film"
  for i=#captionLines,1,-1 do
   local l=captionLines[i]
   if os.clock()>=l.expires or mine("Captions")~=true then l.label:Destroy() table.remove(captionLines,i) end
@@ -1627,7 +1978,8 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  hud.Visible=live and clear
  tally.Parent.Visible=live and clear
  pack.Visible=(playing or down) and clear and not keeper
- gear.Visible=not map.Visible and not inIntro and not (lobbyGui and lobbyGui.Enabled and lobbyGui:GetAttribute("CardOpen"))
+ gear.Visible=not away and not map.Visible and not inIntro and shot~="film" and not (lobbyGui and lobbyGui.Enabled and lobbyGui:GetAttribute("CardOpen"))
+ paperNote.button.Visible=playing and clear and not hiding
  goal.Visible=live and clear
  note.Visible=live and clear and os.clock()<newsEnd
  reticle.Visible=playing and clear and not hiding and not keeper
@@ -1664,6 +2016,10 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
     show(allButtons.Next,hint("E","RB").."Next")
    end
    show(allButtons.Fly,hint("F","Y")..(freeCam and "Follow" or "Fly"),freeCam)
+   if status=="Escaped" and G.bus.riding() then
+    local seated=G.bus.seated and not freeCam
+    show(allButtons.Seat,hint("V","X")..(seated and "Follow" or "Seat"),seated)
+   end
   end
  end
  for _,btn in allButtons do btn.Visible=table.find(shown,btn)~=nil end
@@ -1671,16 +2027,39 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  allButtons.Light.TextColor3=color(flash and gold or muted)
  allButtons.Run.TextColor3=color(running and teal or paper)
  layout(area.X,area.Y)
- -- Pack contents.
+ -- Inventory contents.
  charge.Size=U(b or 1,0,1,0)
  charge.BackgroundColor3=color((b or 1)<.15 and alert or gold)
+ inv.pct.Text=math.floor((b or 1)*100+.5).."%"..(flash and " ON" or "")
+ inv.pct.TextColor3=color((b or 1)<.15 and alert or gold)
  local loud=math.clamp(tonumber(mine("Noise")) or 0,0,1)
  noise.Size=U(loud,0,1,0)
  noise.BackgroundColor3=color(loud>.6 and alert or teal)
  local keys=mine("Keys")
- held.Text=(typeof(keys)=="string" and keys~="") and "KEYS  "..keys:gsub(",",", ") or "NO KEYS"
- held.TextColor3=color(held.Text=="NO KEYS" and muted or gold)
- radio.Text=mine("Walkie") and "WALKIE  ON" or ""
+ local keyList=(typeof(keys)=="string" and keys~="") and keys:split(",") or {}
+ if mine("BusKey")==true then table.insert(keyList,1,"BUS") end
+ held.Text=#keyList>0 and table.concat(keyList,", ")..(#keyList==1 and " key" or " keys") or "No keys"
+ held.TextColor3=color(#keyList==0 and muted or gold)
+ local hasWalkie=mine("Walkie")==true
+ radio.Text=hasWalkie and "Walkie-talkie" or "No walkie"
+ radio.TextColor3=color(hasWalkie and teal or muted)
+ inv.radioIcon.TextTransparency=hasWalkie and 0 or .6
+ -- Flash the inventory when something is added (keys, walkie, a battery pickup; not the refill at night start).
+ if playing then
+  local gained=(inv.seen.keys>=0 and #keyList>inv.seen.keys) or (hasWalkie and not inv.seen.walkie)
+  local cur=tonumber(mine("Battery"))
+  if inv.seen.battery and cur and cur-inv.seen.battery>=10 then
+   gained=true
+   toast(string.format("Battery added  •  Flashlight %d%%",math.floor(cur+.5)),3)
+  end
+  if gained then
+   inv.flash.Transparency=0
+   game:GetService("TweenService"):Create(inv.flash,TweenInfo.new(1.6),{Transparency=1}):Play()
+  end
+  inv.seen.keys,inv.seen.walkie,inv.seen.battery=#keyList,hasWalkie,cur
+ else
+  inv.seen.keys,inv.seen.walkie,inv.seen.battery=-1,false,nil
+ end
  timer.Text=remaining
  if live then
   for i,n in names do
@@ -1714,13 +2093,20 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
    local wait=math.max(0,(mine("BlackoutAt") or 0)-now())
    goalNote.Text=wait>0 and "BLACKOUT IN "..math.ceil(wait).."s" or "BLACKOUT READY   •   KILLS THEIR LIGHTS"
   elseif playing and r then
-   if map.Visible then updateMap(r.Position,known) else guide(cam,r) end
+   if map.Visible then updateMap(r.Position,known)
+   elseif mine("FieldRoom")=="Underground" then
+    G.current=nil
+    card.step(nil)
+    goalTitle.Text="Lower Line   /   "..math.max(0,math.ceil((mine("FieldLeave") or now())-now())).."s of air"
+    goalNote.Text="FIND TAPES   •   OPEN THE MAP FOR EXITS"
+   else guide(cam,r) end
   end
   -- First-night tips: short, one at a time, under the objective.
   if playing and not keeper and r then
    tip("marker","Follow the gold marker: it always shows your next job.")
    local g=G.current
-   if g and g.step=="1" and g.label=="Fuse box" and g.part and (g.part.Position-r.Position).Magnitude<16 then tip("fuse",holdWord().." at the amber fuse box to repair it.") end
+   if g and g.step=="1" and g.label=="Fuse box" and g.part and (g.part.Position-r.Position).Magnitude<16 then tip("fuse",pressWord().." at the amber fuse box, then win the quick repair game. A spark is loud!") end
+   if g and (g.label=="Bus key" or g.label=="Castle gate") then tip("castle","He patrols the castle. Bolt a room's door from inside to hide.") end
    if g and g.step=="2" then tip("relay","A district's boxes are fixed: switch on its relay to light it up.") end
    if g and g.step=="!" then tip("rescue",holdWord().." on a downed teammate to help them up.") end
    if g and g.step=="3" then tip("bus","Every district is lit. Get to the bus stop and board!") end
@@ -1735,7 +2121,7 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
  else
   if phase=="Results" then
    local m=get("Mode")
-   heading.Text=if m=="Hunter" and role()=="Keeper" then ((get("Escaped") or 0)==0 and "NONE GOT AWAY" or "THEY GOT AWAY") elseif status=="Escaped" then "YOU MADE IT"
+   heading.Text=if m=="Hunter" and role()=="Keeper" then ((get("Escaped") or 0)==0 and "NONE GOT AWAY" or "THEY GOT AWAY") elseif status=="Escaped" then (get("Escaped") or 0)>1 and (get("Escaped") or 0)>=(get("Roster") or 0)-(m=="Hunter" and 1 or 0) and "ALL ABOARD" or "YOU MADE IT"
     elseif (get("ClimaxEnd") or 0)>0 then "THE BUS LEFT" else "LAST CALL"
    local you=if m=="Hunter" and role()=="Keeper" then "" elseif status=="Escaped" then "  You made the bus."
     elseif mine("TakenAt") then "  The mist took you." else "  You missed the bus."
@@ -1761,11 +2147,11 @@ Run:BindToRenderStep("BriarGlen",Enum.RenderPriority.Camera.Value+1,function(dt)
     res.tip.Text="NEXT TIME   "..tostring(d.tip or "")
     gui:SetAttribute("ResultTip",tostring(d.tip or ""))
    end
-   foot.Text="NEXT NIGHT   /   "..remaining
+   foot.Text="BACK TO THE DEPOT   /   "..remaining
   else
    heading.Text="LAST BUS"
    intro.Text="Fix the fuse boxes in three dark districts, switch the relays back on and catch the last bus. If a voice calls from the fog, don't answer."
-   foot.Text=phase=="Lobby" and "NIGHT BEGINS   /   "..remaining.."     •     "..#Players:GetPlayers().." IN TOWN" or "TUNING THE RADIO…"
+   foot.Text=phase=="Lobby" and "WALK INTO A CIRCLE TO JOIN" or phase=="Boarding" and "WAITING FOR YOUR GROUP…" or "TUNING THE RADIO…"
   end
  end
  gui:SetAttribute("Hiding",hiding~=nil)

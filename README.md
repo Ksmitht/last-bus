@@ -16,7 +16,7 @@ A co-op Roblox horror game. The power is out in Briar Glen, and the last bus won
 
 ## Running the tests
 
-`studio.ps1 <test>` runs `tests/<test>.luau` in a hidden Roblox Studio and writes the log to `tools/<test>.log`. `scripts/runall.ps1 -Place <place>.rbxl -Tests a,b,...` runs several tests one at a time.
+`studio.ps1 <test>` runs `tests/<test>.luau` in a hidden Roblox Studio and writes the log to `tools/<test>.log`. `scripts/runall.ps1 -Place <place>.rbxl -Tests a,b,...` runs several tests one at a time. If hidden Studio never draws a frame on your PC, use `scripts/frameSuite.ps1` (or `scripts/frameTests.ps1` for the `x_` tests), which drives the render callbacks in a temporary copy of each test.
 
 ## Uploading assets
 

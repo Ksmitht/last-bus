@@ -30,10 +30,16 @@ local function resolveMesh(name)
   return nil
  end
  local source=asset(ids)
+ local stone=name:sub(1,5)=="Stone"
+ local function create(content)
+  return game:GetService("AssetService"):CreateMeshPartAsync(content,{
+   CollisionFidelity=Enum.CollisionFidelity.Box,RenderFidelity=Enum.RenderFidelity.Automatic,
+  })
+ end
  local mesh
  if source then
   local ok,part=pcall(function()
-   return game:GetService("AssetService"):CreateMeshPartAsync(Content.fromUri(source))
+   return create(Content.fromUri(source))
   end)
   if ok then mesh=part end
  end
@@ -44,7 +50,10 @@ local function resolveMesh(name)
   if not modelId then return end
   local model=game:GetService("InsertService"):LoadAsset(tonumber(modelId:match("%d+")))
   local original=model:FindFirstChildWhichIsA("MeshPart",true)
-  if original then
+  if original and stone then
+   local ok,part=pcall(create,original.MeshContent)
+   if ok then mesh=part end
+  elseif original then
    mesh=Instance.new("MeshPart")
    mesh:ApplyMesh(original)
    mesh.TextureID=""
@@ -59,7 +68,10 @@ local function resolveMesh(name)
  mesh.CanQuery=false
  mesh.Parent=art
 end
-for _,name in {"Thorax","Calvarium","Nasal","Flexor","Shank","Claw","Spruce1","Spruce2","GlenCottage","GlenGable","Foursquare","Mercantile"} do
+for _,name in {"Gaunt","Deltoid","Radius","Throat","Canid","Umber","Dentition","Digits","Onyx","Paw","Cowl","Mantle","Hackles",
+ "Spruce1","Spruce2","GlenCottage","GlenGable","Foursquare","Mercantile",
+ "StonePier","StoneNarrow","StoneSpan","StoneCourse","StoneWindow","StonePortal","StoneCorner",
+ "StoneKeep","StoneFlags","StoneCrown","StoneArch","StoneFlight"} do
  task.spawn(function()
   local ok=pcall(resolveMesh,name)
   art:SetAttribute(name,ok and art:FindFirstChild(name)~=nil)
@@ -105,7 +117,7 @@ local function column(x,z)
  local d=Land.distance(x,z)
  local detail=math.noise(x/27,z/24,13)+.32*math.noise(x/10,z/9,24)
  local wilderness=math.clamp((h-12)/26,0,1)
- h+=wilderness*detail*13
+ h+=wilderness*detail*13*(1-Land.terrace(x,z))
  if d>0 then h-=math.min(.38,d*.065) end
  local cut=cuts[(x-2)/4]
  if cut and d>9 then

@@ -5,8 +5,8 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",3) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
-cfg:SetAttribute("LeashInTests",true) cfg:SetAttribute("Unleash",50)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("LeashInTests",true) cfg:SetAttribute("Unleash",75)
 local remote=Instance.new("RemoteEvent",game.ReplicatedStorage)
 remote.Name="Checks"
 local runner=Instance.new("Script")
@@ -27,6 +27,7 @@ repeat task.wait() until H.ready
 assert(H.waitTerrain(60) or workspace:GetAttribute("TerrainReady")==nil,"TerrainReady not set within 60 s")
 local ok,err=pcall(function()
  local crew,ai,now,playRoot,night=H.crew,H.ai,H.now,H.playRoot,H.night
+ H.startRound(1)
  repeat task.wait(.2) until H.active()
  local p=game.Players:GetPlayers()[1]
  local r=playRoot(p)
@@ -42,7 +43,7 @@ local ok,err=pcall(function()
  crew[p].safe=0
  assert(night:GetAttribute("Unleashed")==false,"should start leashed")
  local left=(night:GetAttribute("UnleashAt") or 0)-now()
- assert(left>20 and left<=50.5,"unleash time "..left)
+ assert(left>45 and left<=75.5,"unleash time "..left)
  table.insert(checks,string.format("leashed, unleash in %.0f s",left))
  -- 1. Leashed and quiet: even with every reason to hunt (late night, many sightings) he never does.
  ai:rest(now(),0)
@@ -60,23 +61,54 @@ local ok,err=pcall(function()
  assert(not hunted,"hunted while leashed and quiet")
  local seen={} for m in modes do table.insert(seen,m) end table.sort(seen)
  table.insert(checks,"quiet: no hunt ("..table.concat(seen,"/")..")")
- -- 2. Leashed but loud: the noise draws him in, and if they are still loud when he is close and sees them, he chases.
+ -- 2. Leashed but loud: the noise brings him. He appears and stares (never attacking within Stare.Min s); someone
+ -- who stays loud is very likely chased. If he leaves instead, the next noise brings him back.
  ai:rest(now(),60)
  ai.noiseAt=0
- local drew,chased=false,false
- t=now()+22
+ local drew,chased,stares,stareAt,stareFor=false,false,0,nil,0
+ local logs={}
+ t=now()+28
  repeat
   H.noise(p,.95)
-  if ai.state=="Watch" and ai.investigating then drew=true end
-  if ai.state=="Hunt" then chased=true end
+  if ai.state=="Stare" and ai.stareInfo then
+   if stareAt~=ai.stareInfo.start then stareAt=ai.stareInfo.start stares+=1 end
+   drew=true
+  elseif ai.state=="Hunt" then
+   chased=true
+   stareFor=stareAt and now()-stareAt or 0
+  elseif stareAt then
+   table.insert(logs,tostring(ai.stareLog))
+   stareAt=nil
+   ai.noiseAt=0
+  end
   task.wait(.1)
  until chased or now()>t
- assert(drew,"noise did not draw him")
- assert(chased,"loud player close by was not chased")
+ assert(drew,"noise did not bring him")
+ assert(chased,"loud player was never chased: "..table.concat(logs," ; "))
+ assert(stareFor>=2.9,"attacked before 3 s of staring: "..stareFor)
  local d=(ai.token.Position-r.Position).Magnitude
- table.insert(checks,string.format("loud: drawn in, chase from %.0f studs",d))
+ table.insert(checks,string.format("loud: stared %.1fs (%d stare%s), chase from %.0f studs [%s]",stareFor,stares,stares==1 and "" or "s",d,tostring(ai.stareLog)))
  H.noise(p,0)
  ai:rest(now(),999)
+ -- 2b. Calm: someone who freezes with the light off when he appears is unlikely to be attacked.
+ p:SetAttribute("LightOn",false)
+ task.wait(.3)
+ ai:rest(now(),60)
+ ai.noiseAt=0
+ H.noise(p,.95)
+ local t2=now()+4
+ repeat task.wait(.05) until ai.state=="Stare" or now()>t2
+ assert(ai.state=="Stare","calm: he did not come")
+ crew[p].noise=0 p:SetAttribute("Noise",0)
+ H.noise(p,0)
+ t2=now()+8
+ repeat task.wait(.1) until ai.state~="Stare" or now()>t2
+ local calm=night:GetAttribute("StareChance") or 1
+ assert(calm<=.12,"calm attack chance "..calm.." :: "..tostring(ai.stareLog))
+ table.insert(checks,string.format("calm: chance %.2f -> %s",calm,tostring(night:GetAttribute("StareDecision"))))
+ ai:rest(now(),999)
+ H.noise(p,0)
+ p:SetAttribute("LightOn",true)
  -- 3. The leash comes off on time: attribute, groan + warning card on the client.
  table.clear(reports)
  t=(night:GetAttribute("UnleashAt") or now())+3
@@ -87,7 +119,7 @@ local ok,err=pcall(function()
  assert(#reports>0,"client never showed the warning")
  assert(reports[1]:match("^card HE IS UNLEASHED"),"warning: "..reports[1])
  table.insert(checks,"unleashed on time | "..reports[1])
- -- 4. Unleashed: he hunts on his own again.
+ -- 4. Unleashed: he comes for them on his own again (appears and stares, then decides).
  ai:rest(now(),0)
  ai.startTime=now()-300
  ai.sightings=6
@@ -96,7 +128,7 @@ local ok,err=pcall(function()
  t=now()+10
  repeat
   H.noise(p,0)
-  if ai.state=="Hunt" then hunted=true end
+  if ai.state=="Hunt" or ai.state=="Stare" then hunted=true end
   task.wait(.1)
  until hunted or now()>t
  assert(hunted,"no hunt after unleash")

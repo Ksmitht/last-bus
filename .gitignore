@@ -6,3 +6,6 @@ tools/*
 *.rbxl.lock
 # Uploader log (no secrets, but noisy)
 scripts/upload.log
+# Large media kept only on this PC
+art/Night-Caller-Uploads/*.mp4
+art/Night-Caller-Sounds.zip

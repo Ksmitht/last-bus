@@ -5,7 +5,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",3) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local remote=Instance.new("RemoteEvent",game.ReplicatedStorage)
 remote.Name="GuideState"
 local runner=Instance.new("Script")
@@ -35,6 +35,7 @@ local ok,err=pcall(function()
   end
   error(what.."  [goal="..tostring(state.goal).." note="..tostring(state.note).." wp="..tostring(state.waypoint).." tip="..tostring(state.tip).."]")
  end
+ H.startRound(1)
  repeat task.wait(.2) until H.active()
  local p=Players:GetPlayers()[1]
  assert(playRoot(p),"no player")
@@ -47,6 +48,16 @@ local ok,err=pcall(function()
  table.insert(checks,"tip")
  -- The guide never points at the Night Caller.
  assert(not state.goal:find("Night Caller",1,true) and not state.waypoint:find("Night Caller",1,true),"guide shows him")
+ -- The box by the spawn comes first while it is live and close. Fixing it hands over to the ordinary list.
+ local first=town.Cabinets:FindFirstChild(night:GetAttribute("FirstFuse") or "")
+ if first and first:GetAttribute("Mode")=="Ready" and (first.Position-playRoot(p).Position).Magnitude<120 then
+  waitFor("nearest box first",function(s) return s.goal=="Get the nearest fuse box running" and s.waypoint~="" end)
+  local was=night:GetAttribute("FirstFuse")
+  night:SetAttribute("FirstFuse","")
+  waitFor("ordinary list",function(s) return s.goal:find("Fix the amber fuse boxes",1,true) or s.goal:find("key",1,true) end)
+  night:SetAttribute("FirstFuse",was)
+  table.insert(checks,"first box: "..first.Name)
+ end
  -- 2. Keys carry where they lie; a locked door rattles and sends you to its key.
  local where=0
  for _,k in town:GetDescendants() do

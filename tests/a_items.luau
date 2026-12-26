@@ -4,7 +4,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",6) cfg:SetAttribute("Results",3) cfg:SetAttribute("Battery_DrainPerSecond",40) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Battery_DrainPerSecond",40) cfg:SetAttribute("TownEvents",false)
 local runner=Instance.new("Script")
 runner.Name="TestRunner"
 runner.Source=[=[
@@ -21,15 +21,9 @@ end
 task.delay(160,function() finish("timeout") end)
 repeat task.wait() until H.ready
 assert(H.waitTerrain(60) or workspace:GetAttribute("TerrainReady")==nil,"TerrainReady not set within 60 s")
--- Hold the lobby open until both clients have joined.
-task.spawn(function()
- while not H.active() do
-  if H.night:GetAttribute("Phase")=="Lobby" and #game:GetService("Players"):GetPlayers()<2 then H.night:SetAttribute("Ends",H.now()+3) end
-  task.wait(.2)
- end
-end)
 local ok,err=pcall(function()
  local crew,town,night,now,playRoot=H.crew,H.town,H.night,H.now,H.playRoot
+ H.startRound(2)
  repeat task.wait(.2) until H.active() and #Players:GetPlayers()>=2
  local a,b=unpack(Players:GetPlayers())
  assert(playRoot(a) and playRoot(b),"two players did not spawn")

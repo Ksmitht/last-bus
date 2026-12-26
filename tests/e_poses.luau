@@ -114,6 +114,15 @@ local function check()
  local cost=bench:Invoke(char)
  table.insert(out,("12 poses incl Motor6D %.2f ms/frame"):format(cost))
  assert(cost<8,"pose loop over budget")
+ -- Studio can pause the first client while the second joins and the map
+ -- streams. Start the timed fall only after terrain and both rigs settle.
+ if not game:IsLoaded() then game.Loaded:Wait() end
+ repeat task.wait(.1) until workspace:GetAttribute("TerrainReady")
+ local stable=0
+ repeat
+  local dt=game:GetService("RunService").PreSimulation:Wait()
+  stable=dt<.12 and stable+dt or 0
+ until stable>.8
  local score=require(storage:WaitForChild("Score"))
  local thuds,crawls,drags=0,0,0
  score.collapse=function() thuds+=1 end
@@ -132,7 +141,7 @@ local function check()
  local still=shoulder.Transform
  task.wait(.23)
  assert(shoulder.Transform~=still,"no shiver")
- assert(thuds==1,"impact count "..thuds)
+ assert(thuds==1,("impact count %d after %.2f s"):format(thuds,now()-other:GetAttribute("DownAt")))
  local move=game:GetService("RunService").PreAnimation:Connect(function() hum:Move(Vector3.xAxis) end)
  task.wait(1.52)
  move:Disconnect()

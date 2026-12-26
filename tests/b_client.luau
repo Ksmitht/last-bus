@@ -81,7 +81,22 @@ local ok,err=pcall(function()
  a:SetAttribute("Walkie",true)
  night:SetAttribute("Phase","Night")
  waitFor(a,"light on + torch color",function(s) return s.light and s.color=="cfe3ff" end)
- waitFor(a,"pack noise/walkie",function(s) return math.abs(s.noise-.5)<.01 and s.radio=="WALKIE  ON" and s.held=="NO KEYS" end)
+ -- The how-to-win paper never opens by itself, only on demand.
+ task.wait(1.5)
+ assert(state[a].PaperOpen~=true and state[b].PaperOpen~=true,"paper opened by itself")
+ game.ReplicatedStorage.ClientState:FireClient(a,"paper",true)
+ waitFor(a,"how-to-win paper",function(s) return s.PaperOpen==true and tostring(s.PaperText or ""):find("HOW TO SURVIVE") ~= nil end)
+ waitFor(a,"paper text fits",function(s) return typeof(s.PaperOverflow)=="number" and s.PaperOverflow<=0 end)
+ game.ReplicatedStorage.ClientState:FireClient(a,"paper",false)
+ waitFor(a,"paper put away",function(s) return s.PaperOpen~=true end)
+ -- He breaks in: each kind throws its pieces near the frame and cleans up after itself.
+ for _,kind in {"Glass","Wood"} do
+  signal:FireAllClients("Breach",a.Character.HumanoidRootPart.CFrame*CFrame.new(0,2,-14),kind)
+  waitFor(a,"breach "..kind,function(s) return s.breach==kind and s.pieces>=10 end,3)
+  waitFor(a,"breach "..kind.." warns",function(s) return s.toast:find("RUN!",1,true) end,3)
+  waitFor(a,"breach "..kind.." swept",function(s) return s.breach=="" end,9)
+ end
+ waitFor(a,"pack noise/walkie",function(s) return math.abs(s.noise-.5)<.01 and s.radio=="Walkie-talkie" and s.held=="No keys" end)
  waitFor(a,"buttons",function(s) return s.buttons=="Map,Light,Ping,Run" end)
  local sent=false
  for _,r in received do if r==a.Name..":Light:true" then sent=true end end
@@ -149,6 +164,15 @@ local ok,err=pcall(function()
  waitFor(b,"survivor sees no reveal",function(s) return not s.highlight and not s.keeper end)
  b:SetAttribute("Revealed",false)
  waitFor(a,"reveal cleared",function(s) return not s.highlight end)
+ -- The Night Caller player only sees survivors within Reveal.See studs, unless they are Revealed or Sensed.
+ b.Character:PivotTo(a.Character:GetPivot()*CFrame.new(0,0,-60))
+ waitFor(a,"far survivor unseen",function(s) return s.unseen==1 and s.cloaked end)
+ b:SetAttribute("Sensed",true)
+ waitFor(a,"sensed survivor shows",function(s) return s.unseen==0 and not s.cloaked and s.highlight end)
+ b:SetAttribute("Sensed",false)
+ waitFor(a,"unseen again",function(s) return s.unseen==1 and s.cloaked end)
+ b.Character:PivotTo(a.Character:GetPivot()*CFrame.new(0,0,-12))
+ waitFor(a,"close survivor seen",function(s) return s.unseen==0 and not s.cloaked end)
  night:SetAttribute("Mode","Classic") a:SetAttribute("Role","Survivor")
  -- Spectate.
  a:SetAttribute("Status","Out")
@@ -232,9 +256,8 @@ local ok,err=pcall(function()
  end
  -- Lobby UI.
  a:SetAttribute("Status","Waiting") b:SetAttribute("Status","Waiting")
- night:SetAttribute("ReadyCount",1) night:SetAttribute("NextMode","Classic") night:SetAttribute("Ends",now()+30)
  a:SetAttribute("TotalEscapes",1)
- waitFor(a,"lobby panel",function(s) return s.lobby and not s.title and s.readyText=="1 / 2 READY" and s.hunterGrey and s.swatches=="Warm,Moon,Escape 3 times,Escape 6 times,Escape 10 times" end)
+ waitFor(a,"lobby panel",function(s) return s.lobby and not s.title and s.walkIn and s.hunterGrey and s.swatches=="Warm,Moon,Escape 3 times,Escape 6 times,Escape 10 times" end)
  for _,p in {a,b} do
   local s=state[p]
   table.insert(checks,p.Name.." errors["..s.errors.."]")
@@ -254,16 +277,18 @@ local got={}
 local tcs=game:GetService("TextChatService")
 tcs.MessageReceived:Connect(function(m) table.insert(got,m.Text) end)
 game.ReplicatedStorage.ClientState.OnClientEvent:Connect(function(kind,text)
+ if kind=="paper" then me.PlayerGui.LastBus.Paper:Fire(text) end
  if kind=="say" then pcall(function() tcs:WaitForChild("TextChannels"):WaitForChild("RBXGeneral"):SendAsync(text) end) end
 end)
 local town=workspace:WaitForChild("Briar Glen")
-while task.wait(.2) do
+-- One report per 0.2 s. Wrapped in pcall: a model still streaming in (Cabinets, Rain cloud) must not stop reporting for good.
+local function report()
  local _=0
  local gui=me.PlayerGui:FindFirstChild("LastBus")
  local lobby=me.PlayerGui:FindFirstChild("LastBusLobby")
  local s={rendered=gui and gui:GetAttribute("Rendered")==true,errors=table.concat(issues," / "),got=table.concat(got,",")}
  if gui then
-  for _,k in {"Hiding","LightEnabled","LightColor","Muffled","KeeperVision","Toast","Goal","Held","Radio","Noise","Charge","Buttons","LastTownEvent"} do s[k]=gui:GetAttribute(k) end
+  for _,k in {"Hiding","LightEnabled","LightColor","Muffled","KeeperVision","Toast","Goal","Held","Radio","Noise","Charge","Buttons","LastTownEvent","PaperOpen","PaperText","PaperOverflow"} do s[k]=gui:GetAttribute(k) end
   s.hiding=s.Hiding s.light=s.LightEnabled s.color=s.LightColor and s.LightColor:lower() s.muffled=s.Muffled s.keeper=s.KeeperVision s.toast=s.Toast or ""
   s.goal=s.Goal or "" s.held=s.Held or "" s.radio=s.Radio or "" s.noise=s.Noise or -1 s.charge=s.Charge or -1 s.buttons=s.Buttons or "" s.lastEvent=s.LastTownEvent
   s.fade=gui.Parent.LastBusFX.Fade.BackgroundTransparency
@@ -281,14 +306,24 @@ while task.wait(.2) do
  for _,c in town.Cabinets:GetChildren() do s.pingBoard[c.Name]=c:FindFirstChild("Ping")~=nil end
  local kn=gui and gui:GetAttribute("Known") or ""
  for _,c in town.Cabinets:GetChildren() do s.known[c.Name]=kn:find(","..c.Name..",",1,true)~=nil end
+ local debris=workspace:FindFirstChild("Breach")
+ local burst=debris and debris:FindFirstChildOfClass("Model")
+ s.breach=debris and debris:GetAttribute("Kind") or ""
+ s.pieces=burst and #burst:GetChildren() or 0
  s.highlight=false
  for _,p in game.Players:GetPlayers() do if p~=me and p.Character and p.Character:FindFirstChild("Revealed") then s.highlight=true end end
+ s.unseen=gui and gui:GetAttribute("Unseen") or -1
+ s.cloaked=false
+ for _,p in game.Players:GetPlayers() do
+  local head=p~=me and p.Character and p.Character:FindFirstChild("Head")
+  if head and head.LocalTransparencyModifier>=1 then s.cloaked=true end
+ end
  s.rain=workspace:FindFirstChild("Rain cloud") and workspace["Rain cloud"].Rain.Enabled or false
  if lobby then
   s.lobby=lobby.Enabled
   local card=lobby.Root.Lobby
   for _,o in card:GetChildren() do
-   if o:IsA("TextLabel") and o.Text:find("READY") then s.readyText=o.Text end
+   if o.Name=="StartRound" then s.walkIn=o.Text=="Find a circle" end
    if o:IsA("TextButton") and o.Text=="Hunter" then s.hunterGrey=o.TextColor3:ToHex():lower()=="5c6b70" end
   end
   local sw={}
@@ -298,6 +333,11 @@ while task.wait(.2) do
   s.swatches=table.concat(names,",")
  end
  game.ReplicatedStorage.ClientState:FireServer(s)
+end
+local lastErr=""
+while task.wait(.2) do
+ local ok,err=pcall(report)
+ if not ok and tostring(err)~=lastErr then lastErr=tostring(err) print("b_client reporter retry: "..lastErr) end
 end
 ]==]
 print("B_CLIENT",test:ExecuteMultiplayerTestAsync(2,"Briar Glen"))

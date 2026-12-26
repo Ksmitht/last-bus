@@ -5,7 +5,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",8) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local rem=Instance.new("RemoteEvent",game.ReplicatedStorage)
 rem.Name="WadeTest"
 local runner=Instance.new("Script")
@@ -32,14 +32,11 @@ end
 local ok,err=pcall(function()
  assert(H.waitTerrain(60),"TerrainReady")
  repeat task.wait() until H.ready
- task.spawn(function()
-  while not H.active() do
-   if H.night:GetAttribute("Phase")=="Lobby" and #Players:GetPlayers()<2 then H.night:SetAttribute("Ends",H.now()+6) end
-   task.wait(.2)
-  end
- end)
  local Land=require(game.ReplicatedStorage:WaitForChild("Land",5))
  local town,night,ai,now,crew,playRoot=H.town,H.night,H.ai,H.now,H.crew,H.playRoot
+ repeat task.wait(.2) until #Players:GetPlayers()>=2
+ task.wait(5)
+ H.startRound(2)
  repeat task.wait(.2) until H.active()
  local a,b=unpack(Players:GetPlayers())
  assert(a and b and playRoot(a) and playRoot(b),"two players did not spawn")
@@ -92,8 +89,8 @@ local ok,err=pcall(function()
  local back=speed()
  local line=("wade walk %.2f run %.2f dry %.2f (Wading %s/%s) hunter %.2f/%.2f"):format(wetWalk,wetRun,dryWalk,tostring(wetFlag),tostring(dryWet),kWet,kDry)
  assert(wetFlag==true and dryWet==false and kFlag==false,"Wading flag wrong: "..line)
- assert(math.abs(dryWalk-13)<.05 and math.abs(back-13)<.05,"dry speed not 13: "..line)
- assert(math.abs(wetWalk-13*.55)<.1,"wading walk not 13*0.55: "..line)
+ assert(math.abs(dryWalk-15)<.05 and math.abs(back-15)<.05,"dry speed not 15: "..line)
+ assert(math.abs(wetWalk-15*.55)<.1,"wading walk not 15*0.55: "..line)
  assert(math.abs(wetRun-21*.55)<.15,"wading sprint not 21*0.55: "..line)
  assert(math.abs(kWet/kDry-.7)<.03,"hunter wading not x0.7: "..line)
  table.insert(checks,line)

@@ -164,4 +164,7 @@ for key,shell in require("./architecture") do
  end
  emit(key)
 end
+require("./masonry")(V,vert,tri,emit)
+require("./keep")(V,vert,tri,emit)
+require("./caller")(V,surface,profile,emit)
 fs.writeFile("assets/manifest.json",serde.encode("json",manifest,true).."\n")

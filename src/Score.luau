@@ -7,8 +7,31 @@ local ContentProvider=game:GetService("ContentProvider")
 local Storage=game:GetService("ReplicatedStorage")
 local list=require(Storage:WaitForChild("Sounds"))
 local Land=require(Storage:WaitForChild("Land"))
+local mix=require(Storage:WaitForChild("CallerMix")).new()
 local Score={failed={},hiding=false,weather="Clear",muted=false}
 local failed=Score.failed
+local function available(name)
+ return list[name] and not failed[name]
+end
+local calling={}
+local adaptive,retreatOrigin,stareOrigin
+local function priority(kind,distance)
+ if kind=="Stare" or kind=="Shriek" or kind=="Taken" then
+  if retreatOrigin then retreatOrigin:Destroy() retreatOrigin=nil end
+  if stareOrigin then stareOrigin:Destroy() stareOrigin=nil end
+ end
+ mix:cue(kind,distance)
+ if distance<90 and adaptive and adaptive.Parent then
+  game:GetService("TweenService"):Create(adaptive,TweenInfo.new(.09),{Volume=0}):Play()
+  game:GetService("Debris"):AddItem(adaptive,.12)
+  adaptive=nil
+ end
+end
+local function track(item)
+ calling[item]=true
+ item.Destroying:Once(function() calling[item]=nil end)
+ return item
+end
 local cues=Instance.new("BindableEvent")
 local lastCue={}
 function Score.onCue(callback)
@@ -32,6 +55,38 @@ local function group(name)
  return g
 end
 local world,own=group("World"),group("Self")
+local ambience=Instance.new("SoundGroup")
+ambience.Name="Town"
+ambience.Parent=world
+local weather={Wind=true,Crickets=true,Rain=true,Owl=true,Hum=true,RadioStatic=true,Boom=true,
+ Caw=true,Caw2=true,Crows=true,Phone=true,Alarm=true,Dog=true,Howl=true,Buzz=true,Lamp=true,Drip=true,Thunder=true}
+local night=Storage:WaitForChild("Night")
+-- Silent Night, or a few seconds of the director's own silence (Night.Hush = until when). Whichever ends, the other holds.
+local change=0
+local function quiet()
+ change+=1
+ local mine=change
+ local silent=night:GetAttribute("RegionEvent")=="Silent Night"
+ local left=(night:GetAttribute("Hush") or 0)-workspace:GetServerTimeNow()
+ local hushed=left>0 and left<10
+ if hushed and not silent then
+  task.spawn(function()
+   for i=5,0,-1 do
+    ambience.Volume=math.min(ambience.Volume,i/6)
+    task.wait(.06)
+    if change~=mine then return end
+   end
+  end)
+ else ambience.Volume=silent and 0 or 1 end
+ -- It ends on time even if the server never says so.
+ if hushed then task.delay(left+.05,quiet) end
+end
+quiet()
+for _,key in {"RegionEvent","Hush"} do night:GetAttributeChangedSignal(key):Connect(quiet) end
+-- This also ducks already ringing notes without silencing footsteps.
+local suspense=Instance.new("SoundGroup")
+suspense.Name="Suspense"
+suspense.Parent=world
 -- Catch overlapping impacts without pushing the ambient floor up.
 for _,bus in {world,own} do
  local compressor=Instance.new("CompressorSoundEffect")
@@ -65,11 +120,17 @@ local function make(name,parent,gain,speed,private)
  local s=Instance.new("Sound")
  s.Name=name
  apply(s,name,gain,speed)
- s.Looped=e.loop==true
+ local pulse=if failed[name] then e.fpulse else nil
+ s.Looped=e.loop==true or pulse~=nil
+ if pulse then
+  local beat=Instance.new("TremoloSoundEffect")
+  beat.Frequency,beat.Depth,beat.Duty=pulse,1,.5
+  beat.Parent=s
+ end
  s.RollOffMode=Enum.RollOffMode.InverseTapered
  s.RollOffMinDistance=e.min or 8
  s.RollOffMaxDistance=e.max or 58
- s.SoundGroup=private and own or world
+ s.SoundGroup=private and own or weather[name] and ambience or world
  s.Parent=parent
  if not s.Looped then
   s.Ended:Once(function() task.delay(.1,function() s:Destroy() end) end)
@@ -85,6 +146,12 @@ local function play(name,parent,gain,speed,private)
  return s
 end
 Score.play=play
+-- His voice, impacts and splashes borrow recordings the town also uses (Howl, Boom, Drip). Those must be heard through
+-- a Silent Night or a hush; only the town itself goes quiet.
+local function present(s)
+ if s and s.SoundGroup==ambience then s.SoundGroup=world end
+ return s
+end
 -- A point in space for positional one-shots.
 local function at(pos,life)
  local a=Instance.new("Attachment")
@@ -114,6 +181,7 @@ local function hit(parent,name,gain,pitch,length,range)
  if not parent.Parent then return end
  local s=make(name,parent,gain,pitch*(.94+math.random()*.12))
  if not s then return end
+ present(s)
  if range then s.RollOffMaxDistance=range end
  s:Play()
  runoff(s,length)
@@ -182,7 +250,7 @@ function Score.wade(pos)
  return contact(pos,"Water",1.38,.85,"Wade",52)
 end
 function Score.drip(pos)
- runoff(play("Drip",at(pos,1),.85,.91+math.random()*.22),.1)
+ runoff(present(play("Drip",at(pos,1),.85,.91+math.random()*.22)),.1)
 end
 
 function Score.lunge(pos)
@@ -291,13 +359,16 @@ task.spawn(function()
 end)
 local wind=loop("Wind")
 loop("Crickets")
-loop("Drone")
-loop("Throb")
+for _,name in {"Drone","Throb"} do
+ local bed=loop(name)
+ if bed then bed.SoundGroup=suspense end
+end
 loop("Rain")
 loop("Heartbeat",true)
 local function tone(where,semi,gain,voice)
  local s=make(voice or "Note",where,gain,2^(semi/12))
  if not s then return end
+ if where==SoundService and not voice then s.SoundGroup=suspense end
  local room=Instance.new("ReverbSoundEffect")
  room.DecayTime=3.3
  room.WetLevel=-5
@@ -314,12 +385,78 @@ function Score.door(part,open)
  task.delay(.54,hit,part,open and "Step2" or "DoorShut",open and .29 or .73,.87,.45)
  task.delay(.61,hit,part,"Click",.31,.89,.14)
 end
+-- First reflections in the keep are much closer than the valley returns.
+local function stone(parent,name,gain,speed,range,length)
+ if not parent.Parent then return end
+ local s=make(name,parent,gain,speed)
+ if not s then return end
+ s.RollOffMinDistance=14
+ s.RollOffMaxDistance=range
+ local room=Instance.new("ReverbSoundEffect")
+ room.DecayTime=2.35
+ room.WetLevel=-5
+ room.DryLevel=-1
+ room.Parent=s
+ local echo=Instance.new("EchoSoundEffect")
+ echo.Delay=.096
+ echo.Feedback=.29
+ echo.WetLevel=-11
+ echo.Parent=s
+ s:Play()
+ if length then runoff(s,length) end
+ return s
+end
 function Score.rattle(panel)
+ -- World also calls this from the visual rebound. Share its suppression.
  if not cue("Rattling",panel.Position,54) then return end
+ if panel:GetAttribute("Bolted") then
+  stone(panel,"ValleyHeel",1.12,.68,54)
+  task.delay(.043,stone,panel,"ValleyBolt",.93,1.33,54)
+  task.delay(.37,stone,panel,"DoorShut",.73,.78,54,.45)
+  return
+ end
  for i,t in {0,.12,.29} do
   task.delay(t,hit,panel,"DoorOpen",.41,1.08+i*.15,.105,54)
   task.delay(t+.02,hit,panel,"Keys",.45,.92,.105,54)
  end
+end
+-- Local switch detents. Lamp pitches stay fixed so the sequence can
+-- be recognised by ear. A broken circuit has a falling tritone.
+local detent={Open=-5,Pick=1,Wire=4,Skill=6,Good=9,Lamp1=0,Lamp2=4,Lamp3=7,Lamp4=12}
+local function privateNote(n)
+ local s=play("Note",SoundService,.43,2^(n/12),true)
+ runoff(s,.32)
+ return s
+end
+function Score.miniTick(kind)
+ local n=detent[kind] or 0
+ local s=play("Click",SoundService,.34,1.27*2^(n/12),true)
+ runoff(s,.075)
+ if kind and tostring(kind):match("^Lamp") then privateNote(n) end
+ return s
+end
+function Score.miniGood()
+ task.delay(.08,privateNote,7)
+ task.delay(.16,privateNote,12)
+ return privateNote(0)
+end
+function Score.miniFail()
+ task.delay(.1,privateNote,-12)
+ return privateNote(-6)
+end
+function Score.spark(part)
+ if not part or not audible(part.Position,105) then return end
+ cue("Spark",part.Position,105)
+ local s=hit(part,"ValleyArc",1.12,1,.98,105)
+ if s then s.RollOffMinDistance=23 end
+ task.delay(.04,hit,part,"Breaker",.69,.87,.4,105)
+ return s
+end
+function Score.bolt(panel,locked)
+ if not panel or not audible(panel.Position,51) then return end
+ cue("Door",panel.Position,51)
+ task.delay(locked and .31 or .05,hit,panel,"Click",.53,locked and .68 or 1.4,.18,51)
+ return stone(panel,"ValleyBolt",.84,locked and .9 or 1.27,51)
 end
 function Score.search()
  if not cue("Knock") then return end
@@ -337,7 +474,7 @@ function Score.glass(pane)
    local tap=hit(pane,j==2 and "GlassTap2" or "GlassTap",.89,1-j*.067,.38,70)
    if tap then tap.RollOffMinDistance=19 end
    if j==3 then
-    hit(pane,"Boom",.54,1.12,1.3,70)
+    hit(pane,"Boom",.46,1.12,1.3,70)
     hit(pane,"Rasp",.27,.71,.91,70)
    end
   end)
@@ -393,6 +530,10 @@ end
 -- Inside the listener's head. Bypass the muffled world mix even in a hiding spot.
 function Score.whisper()
  cue("Whisper")
+ if available("CallerLast") then
+  track(play("CallerLast",SoundService,1,1,true))
+  return
+ end
  local s=make("Whisper",SoundService,1,1.2,true)
  local eq=Instance.new("EqualizerSoundEffect")
  eq.LowGain=-11
@@ -405,13 +546,16 @@ function Score.whisper()
 end
 function Score.caught()
  cue("Captured")
- runoff(play("Boom",SoundService,.91,.75,true),1.4)
+ runoff(play("Boom",SoundService,.81,.75,true),1.4)
  play("Step2",SoundService,.51,.69,true)
 end
 -- Someone else was captured at pos, d studs away.
+local nextSting=0
 function Score.captured(pos,d)
  cue("Captured",pos,260)
- local s=make("Sting",at(pos,4),math.clamp(1.25-d/110,.35,.85),.74+math.random()*.25)
+ if os.clock()<nextSting then return end
+ nextSting=os.clock()+2.2
+ local s=make("Sting",at(pos,4),math.clamp(1.1-d/110,.31,.74),.74+math.random()*.25)
  if not s then return end
  s.RollOffMinDistance=30
  s.RollOffMaxDistance=260
@@ -432,7 +576,7 @@ function Score.distress(pos,taken)
 end
 function Score.blackout(pos)
  cue("Blackout",pos)
- local buzz=play("Buzz",SoundService,1.13,1.2)
+ local buzz=present(play("Buzz",SoundService,1.13,1.2))
  local origin=at(pos,22)
  for j=1,5 do
   task.delay(j*.08,function()
@@ -446,24 +590,31 @@ function Score.blackout(pos)
   hit(SoundService,"Breaker",.86,.74,.66)
   hit(SoundService,"Boom",.8,.8,1.3)
   local howl=spatial("Howl",origin,.9,.68+math.random()*.21,-3)
+  present(howl)
   howl.RollOffMinDistance=95
   howl.RollOffMaxDistance=620
   runoff(howl,3.5)
  end)
 end
 local lastCall
-function Score.mimic(pos)
- cue("Mimic",pos,list.Hello.max)
- local origin=at(pos,10)
- local name=lastCall=="Hello" and "Answer" or "Hello"
+function Score.mimic(pos,help)
+ help=help and available("CallerHelp")
+ local name=help and "CallerHelp" or (lastCall=="Hello" and "Answer" or "Hello")
+ if not audible(pos,list[name].max) then return end
+ cue(help and "Help" or "Mimic",pos,list[name].max)
+ priority(help and "Help" or "Mimic",(workspace.CurrentCamera.CFrame.Position-pos).Magnitude)
+ local origin=track(at(pos,10))
  lastCall=name
- local pitch=.8+math.random()*.14
+ local pitch=help and .98 or .8+math.random()*.14
  local call=spatial(name,origin,1,pitch,-7)
  local tear=Instance.new("DistortionSoundEffect")
- tear.Level=.19
+ tear.Level=help and .065 or .19
  tear.Parent=call
- task.delay(.12,function() spatial(name,origin,.27,pitch*.74,-2) end)
+ task.delay(.12,function()
+  if origin.Parent then spatial(name,origin,help and .14 or .27,pitch*.74,-2) end
+ end)
  task.delay(.76,function()
+  if not origin.Parent then return end
   local breath=spatial("Whisper",origin,.21,1.1,-4)
   breath.RollOffMinDistance=26
   breath.RollOffMaxDistance=100
@@ -471,26 +622,68 @@ function Score.mimic(pos)
 end
 function Score.glimpse(pos)
  cue("Growl",pos,152)
- local s=spatial("Rasp",at(pos,9),.5,1.37,-6)
+ local s=spatial("Rasp",at(pos,9),.43,1.37,-6)
  s.RollOffMinDistance=48
  s.RollOffMaxDistance=152
+end
+-- The two sides of Hunter's reveal stay private even while the world is muffled.
+function Score.sensed()
+ local thump=play("Boom",SoundService,.36,.86,true)
+ runoff(thump,.38)
+ local air=play("Whisper",SoundService,0,.79+math.random()*.1,true)
+ if air then
+  tweens:Create(air,TweenInfo.new(.43,Enum.EasingStyle.Sine),{Volume=.132}):Play()
+  runoff(air,.76)
+ end
+ return thump,air
+end
+function Score.sense()
+ local pulse=make("ValleyPulse",SoundService,.66,.94+math.random()*.08,true)
+ if not pulse then return end
+ local echo=Instance.new("EchoSoundEffect")
+ echo.Delay=.18
+ echo.Feedback=.22
+ echo.WetLevel=-9
+ echo.Parent=pulse
+ pulse:Play()
+ runoff(pulse,.97)
+ return pulse
 end
 -- Range, envelope, throat, pitch, alternate overtones. CryAt seeds the same performance for every ear.
 local cries={
  Groan={880,3.6,"Growl",.52,{"Rasp","Whisper","Exhale"}},
  Howl={665,4.3,"Howl",.84,{"Growl","Rasp","Caw2"}},
- Shriek={340,1.75,"Rasp",1.63,{"Sting","Caw","Growl"}},
+ Shriek={340,3.48,"ValleyBawl",1.06,{"Sting","ValleyChoke","Growl"}},
  Click={69,.68,"Click",1.46,{"Drip","GlassTap","Breath"}},
  Rattle={96,1.3,"Keys",.66,{"DoorCreak","Rustle","Click"}},
  Breath={42,1.95,"Breath",.76,{"Exhale","Whisper","Rasp"}},
  Taken={920,5.1,"Howl",.61,{"Whisper","Rasp","Sting"}},
+ Stare={99,3.65,"ValleyChoke",.95,{"ValleyPlea","ValleyBawl","ValleyPlea"}},
 }
-local calling={}
+-- Distant voices use a separate gain and pitch range from close encounters.
+-- The last value sets the direct gain before the valley attenuation.
+local distant={
+ Plea={870,4.47,"ValleyPlea",.92,{"Whisper","ValleyWail","Exhale"},.74},
+ Bawl={810,3.98,"ValleyBawl",.85,{"Rasp","ValleyChoke","Growl"},.72},
+ Groan={880,3.8,"Growl",.51,{"Rasp","ValleyWail","Exhale"},.82},
+ Howl={830,4.1,"Howl",.78,{"ValleyWail","Rasp","Growl"},.78},
+ Wail={800,3.8,"ValleyWail",.97,{"Howl","Whisper","Rasp"},.71},
+ Whisper={730,2.95,"Whisper",.89,{"Breath","Exhale","Rustle"},.59},
+ Snap={690,.92,"ValleySnap",1,{"Rustle","DoorCreak","Step2"},.95},
+ Knock={760,2.9,"ValleyKnock",.91,{"DoorCreak","Rustle","Step"},.92},
+ Chitter={700,1.23,"Click",1.32,{"Drip","Keys","GlassTap2"},.87},
+ Scream={850,2.17,"ValleyScream",.91,{"Rasp","Caw2","ValleyWail"},.76},
+}
 local quietUntil=0
 function Score.silenceCries()
  for a in calling do a:Destroy() end
  table.clear(calling)
  quietUntil=0
+ adaptive=nil
+ retreatOrigin,stareOrigin=nil,nil
+ lastCall=nil
+ mix:reset()
+ suspense.Volume=1
 end
 local function reflection(pos,eye,exclude)
  local wall,path
@@ -504,6 +697,7 @@ end
 local function valleyVoice(parent,name,gain,pitch,length,range,far,copy)
  local s=make(name,parent,gain,pitch)
  if not s then return end
+ present(s)
  s.RollOffMode=Enum.RollOffMode.LinearSquare
  s.RollOffMinDistance=math.min(35,range*.29)
  s.RollOffMaxDistance=range
@@ -536,6 +730,7 @@ local function backwards(a,sample,range,pitch)
    if not a.Parent then return end
    local s=make(sample.Name,a,0,pitch)
    if not s then return end
+   present(s)
    s.RollOffMode=Enum.RollOffMode.LinearSquare
    s.RollOffMaxDistance=range
    s.TimePosition=endTime*(1-i*.105)
@@ -545,34 +740,80 @@ local function backwards(a,sample,range,pitch)
   end)
  end
 end
-function Score.cry(kind,pos,stamp)
- local bank=cries[kind]
+local recordings={
+ Howl="CallerHollow", Click="CallerJaw", Breath="CallerDoor",
+ Stare="CallerEyes", Shriek="CallerRun",
+}
+-- Check only at vocal onset. A solid wall takes out the high end, leaving
+-- the direction intact even if the player is on the other side of a house.
+local function obstruction(pos)
+ local cam=workspace.CurrentCamera
+ if not cam then return 0 end
+ local delta=pos-cam.CFrame.Position
+ if delta.Magnitude<3 then return 0 end
+ local cast=RaycastParams.new()
+ cast.RespectCanCollide=true
+ cast.FilterDescendantsInstances={cam,game.Players.LocalPlayer.Character}
+ return workspace:Raycast(cam.CFrame.Position,delta.Unit*(delta.Magnitude-1),cast) and .39 or 0
+end
+local function perform(kind,pos,stamp,bank,ambient)
  if not bank or not audible(pos,bank[1]) then return end
  local eye=workspace.CurrentCamera.CFrame.Position
  local distance=(pos-eye).Magnitude
  local far=math.clamp(distance/math.min(bank[1],490),0,1)
+ if ambient then far=.36+.64*far end
  local rng=Random.new(math.floor(stamp*1000)%2147483647)
- local pitch=bank[4]*rng:NextNumber(.81,1.16)
+ local pitch=bank[4]*(ambient and rng:NextNumber(.91,1.09) or rng:NextNumber(.81,1.16))
  local length=bank[2]*rng:NextNumber(.83,1.1)
  local harmony=bank[5][rng:NextInteger(1,3)]
  local arrive=math.max(0,stamp+distance/410-workspace:GetServerTimeNow())
- local direct=at(pos,arrive+length+2.7)
- direct.Name="Cry "..kind
- calling[direct]=true
- direct.Destroying:Once(function() calling[direct]=nil end)
- quietUntil=os.clock()+arrive+length+.55
+ local direct=track(at(pos,arrive+length+2.7))
+ direct.Name=(ambient and "Far cry " or "Cry ")..kind
+ if not ambient then quietUntil=os.clock()+arrive+length+.55 end
  task.delay(arrive,function()
-  if not direct.Parent then return end
-  cue(kind,pos,bank[1])
-  local voice=valleyVoice(direct,bank[3],.71,pitch,length,bank[1],far,false)
+  if not direct.Parent or not audible(pos,bank[1]) then return end
+  if not ambient then priority(kind,distance) end
+  if kind=="Stare" then stareOrigin=direct end
+  cue(ambient and kind=="Whisper" and "A whisper in the distance" or kind,pos,bank[1])
+  -- Ambient calls keep their own vocabulary. Only a real sighting can
+  -- produce the two jaw clicks or the Night Caller's signature howl.
+  local recording=not ambient and recordings[kind]
+  if recording and available(recording) then
+   local speed=rng:NextNumber(.975,1.025)
+   local shade=math.min(1,far+obstruction(pos))
+   valleyVoice(direct,recording,1,speed,bank[2]/speed,bank[1],shade,kind~="Howl")
+   return
+  end
+  local sample=bank[3]
+  if kind=="Shriek" then
+   if rng:NextInteger(1,2)==1 then sample="ValleyPlea" end
+   valleyVoice(direct,"ValleyChoke",.34,pitch*1.08,length,bank[1],far,true)
+  elseif kind=="Stare" then
+   valleyVoice(direct,"Breath",.38,.61,length,bank[1],far,true)
+  end
+  local voice=valleyVoice(direct,sample,bank[6] or .71,pitch,length,bank[1],far,false)
   task.delay(rng:NextNumber(.06,.28),function()
-   if direct.Parent then valleyVoice(direct,harmony,.28,rng:NextNumber(.55,1.22),length*.76,bank[1],far,true) end
+   if direct.Parent then valleyVoice(direct,harmony,ambient and .2 or .28,rng:NextNumber(.55,1.22),length*.76,bank[1],far,true) end
   end)
-  if kind=="Click" or kind=="Rattle" then
+  if kind=="Knock" or kind=="Chitter" or kind=="Stare" then
+   local knock=kind=="Knock"
+   local stare=kind=="Stare"
+   local repeats=knock and rng:NextInteger(1,3) or stare and 4 or rng:NextInteger(5,9)
+   local delay=0
+   for i=1,repeats do
+    delay+=knock and rng:NextNumber(.67,.93) or stare and (i%2==1 and .69 or .14) or rng:NextNumber(.069,.124)
+    local tap=knock and bank[3] or stare and i%2==0 and "Drip" or "Click"
+    local speed=(stare and .86 or pitch)*rng:NextNumber(.88,1.13)
+    local gain=knock and .83 or stare and .43 or .49
+    task.delay(delay,function()
+     if direct.Parent then valleyVoice(direct,tap,gain,speed,knock and .48 or .15,bank[1],far,true) end
+    end)
+   end
+  elseif kind=="Click" or kind=="Rattle" then
    for i=1,rng:NextInteger(2,4) do
     task.delay(.108*i,hit,direct,bank[3],.38/i,pitch/(1+i*.18),.09,bank[1])
    end
-  else
+  elseif kind~="Snap" then
    task.delay(length*.42,backwards,direct,voice,bank[1],pitch*.88)
   end
   local wall
@@ -587,11 +828,17 @@ function Score.cry(kind,pos,stamp)
     a.Parent=direct
     a.WorldPosition=origin
     local gain=(i==1 and .21 or .125)*(1-distance/bank[1])^2
-    valleyVoice(a,bank[3],gain,pitch*(1-.065*i),length*.81,1050,.76+.24*far,true)
+    valleyVoice(a,sample,gain,pitch*(1-.065*i),length*.81,1050,.76+.24*far,true)
    end)
   end
  end)
  return direct
+end
+function Score.cry(kind,pos,stamp)
+ return perform(kind,pos,stamp,cries[kind],false)
+end
+function Score.farCry(kind,pos,stamp)
+ return perform(kind,pos,stamp,distant[kind],true)
 end
 -- The leash comes off: one deep groan heard everywhere at once (not positional), slowed and layered so it reads as
 -- something huge exhaling across the whole valley.
@@ -599,7 +846,7 @@ function Score.unleash()
  cue("Unleashed")
  local function layer(name,gain,speed,delay,life)
   task.delay(delay or 0,function()
-   local s=make(name,SoundService,gain,speed)
+   local s=present(make(name,SoundService,gain,speed))
    if not s then return end
    if life then
     -- Long sources (the howl) fade out instead of running on for a minute at this speed.
@@ -647,32 +894,85 @@ function Score.keys()
 end
 local restless=false
 function Score.setRestless(on) restless=on end
+local function retreat(pos)
+ if not audible(pos,69) then return end
+ local delta=pos-workspace.CurrentCamera.CFrame.Position
+ local away=Vector3.new(delta.X,0,delta.Z)
+ away=away.Magnitude>.1 and away.Unit or Vector3.zAxis
+ priority("Retreat",delta.Magnitude)
+ if retreatOrigin then retreatOrigin:Destroy() end
+ local origin=track(at(pos,4.2))
+ retreatOrigin=origin
+ cue("Retreat",pos,69)
+ -- Footfalls lead away from his ambush. The jaw always stays at the
+ -- true hiding spot, giving attentive survivors a chance to react.
+ for i,t in {0,.32,.69,1.12,1.6} do
+  task.delay(t,function()
+   if not origin.Parent then return end
+   local foot=Instance.new("Attachment")
+   foot.Parent=origin
+   foot.WorldPosition=pos+away*(i-1)*4.5
+   local step=hit(foot,i%2==1 and "Step" or "Step2",.96-.14*i,1,.36,69)
+   if step then step.RollOffMinDistance=16 end
+  end)
+ end
+ task.delay(2.65,function()
+   if origin.Parent then Score.cry("Click",pos,workspace:GetServerTimeNow()) end
+ end)
+end
 function Score.event(kind,pos)
- if kind=="Mimic" then
-  Score.mimic(pos)
+ if kind=="Retreat" then return retreat(pos) end
+ if kind=="Scratch" then
+  if not audible(pos,70) then return end
+  priority("Scratch",(workspace.CurrentCamera.CFrame.Position-pos).Magnitude)
+  local pane=track(at(pos,5))
+  -- The initial knuckle taps come from the existing window signal.
+  task.delay(.82,function()
+   if not pane.Parent or not audible(pos,70) then return end
+   cue("Scratch",pos,70)
+   if available("CallerScratch") then
+    valleyVoice(pane,"CallerScratch",1,1.13,2.24,70,.12,true)
+   else
+    hit(pane,"DoorCreak",.65,1.6,1.8,70)
+   end
+  end)
   return
  end
+ if kind=="Mimic" or kind=="Help" then
+  Score.mimic(pos,kind=="Help")
+  return
+ end
+ if kind=="Scatter" then kind="Crows" end
+ if weather[kind] and ambience.Volume==0 then return end
  local sound=list[kind=="Crows" and "Caw" or kind]
  if not sound then return end
  cue(kind,pos,sound.max)
- local a=at(pos,22)
+ local a=track(at(pos,22))
  if kind=="Crows" then
   for i,t in {0,.24,.49,1.04,1.57} do
    task.delay(t,function()
-    local perch=at(pos+Vector3.new(i*2,i*3,-i*3),6)
+    if not a.Parent then return end
+    local perch=track(at(pos+Vector3.new(i*2,i*3,-i*3),6))
     spatial(i%2==0 and "Caw" or "Caw2",perch,(1-i*.083)*(restless and 1.43 or 1),.9+.24*math.random(),-10)
    end)
   end
  elseif kind=="Phone" then
-  for i=0,3 do task.delay(i*2.6,function() play("Phone",a) end) end
+  for i=0,3 do task.delay(i*2.6,function() if a.Parent then play("Phone",a) end end) end
  elseif kind=="Alarm" then
+  -- It has to last as long as the car's lights flash (ValleyCars.Length), also when the recording isn't there.
   local s=play("Alarm",a)
-  if s then task.delay(9,function() if s.Parent then s:Stop() end end) end
+  task.delay(2,function()
+   if not s.Parent or s.IsLoaded or failed.Alarm then return end
+   fail("Alarm")
+   s:Destroy()
+   s=play("Alarm",a)
+  end)
+  task.delay(9,function() s:Destroy() end)
  elseif kind=="Dog" then
-  for i,t in {0,.55,1.4,1.9,3.1} do task.delay(t,function() play("Dog",a,1,.92+i*.03) end) end
+  for i,t in {0,.55,1.4,1.9,3.1} do task.delay(t,function() if a.Parent then play("Dog",a,1,.92+i*.03) end end) end
  elseif kind=="Lamp" then
   play("Buzz",a)
-  task.delay(.5,function() play("Lamp",a) end)
+  task.delay(.5,function() if a.Parent then play("Lamp",a) end end)
  elseif kind=="Howl" then
   play("Howl",a)
  end
@@ -733,6 +1033,8 @@ local gait={.095,.158,.097,.155}
 -- Distance is very large in Quiet. A window scare unlocks the music.
 function Score.update(dt,distance,hunting,scared,token,night)
  local t=os.clock()
+ mix:update(dt,distance,hunting,scared,token,night)
+ suspense.Volume=mix.music
  local k=function(rate) return 1-math.exp(-dt*rate) end
  local levelNow=scared and math.clamp((66-distance)/50,0,1) or 0
  if departure then levelNow=math.max(levelNow,.83) end
@@ -741,7 +1043,7 @@ function Score.update(dt,distance,hunting,scared,token,night)
  local raining=Score.weather=="Rain"
  wet+=((raining and 1 or 0)-wet)*k(.6)
  if wind then level("Wind",(.9+.2*math.sin(t*.31))*calm*(1-wet*.45)*(restless and 1.38 or 1),1) end
- level("Crickets",calm*(1-wet)*(Score.weather=="FullMoon" and 1.4 or 1))
+ level("Crickets",mix.crickets*calm*(1-wet)*(Score.weather=="FullMoon" and 1.4 or 1))
  level("Rain",wet*(Score.hiding and .7 or 1))
  level("Drone",math.clamp(amount*1.6,0,1),.96+amount*.06)
  level("Throb",math.clamp((amount-.45)*2,0,1),1)
@@ -752,7 +1054,27 @@ function Score.update(dt,distance,hunting,scared,token,night)
   if n then tone(SoundService,n,amount*(beat%4==1 and .55 or .34)) end
   if beat%4==1 then tone(SoundService,-29,amount*.3) end
  end
- if night and token and distance<65 and token:GetAttribute("Mode")~="Glimpse" then
+ local gain,speed=mix:takeBreath()
+ if gain and token and night and t>=quietUntil then
+  local patrol=token:GetAttribute("Mode")=="Patrol"
+  local voice=available("CallerDoor") and "CallerDoor" or "Breath"
+  local radius=patrol and 87 or 42
+  local s
+  if patrol then
+   s=stone(token,voice,gain,speed,radius,2)
+  else
+   s=valleyVoice(token,voice,gain,speed,2,radius,obstruction(token.Position),true)
+  end
+  if s then adaptive=track(s) cue("Breath",token.Position,radius) end
+ end
+ if night and token and distance<87 and token:GetAttribute("Mode")=="Patrol" then
+  if t>=foot and token:GetAttribute("Walk") then
+   stepIndex=stepIndex%4+1
+   foot=t+.53+gait[stepIndex]
+   cue("Footsteps",token.Position,87)
+   stone(token,"ValleyHeel",stepIndex%2==1 and .97 or .81,.78+math.random()*.2,87)
+  end
+ elseif night and token and distance<65 and token:GetAttribute("Mode")~="Glimpse" then
   -- Only the gait tracks him continuously. Voice stays at the synced point of origin.
   if (hunting or token:GetAttribute("Walk")) and t>=foot then
    stepIndex=stepIndex%4+1

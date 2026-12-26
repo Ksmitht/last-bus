@@ -134,14 +134,15 @@ local function pose(s,p,t,dt,taken,age)
  local waist=joints.Root or joints.RootJoint
  if not waist then return end
  local legacy=joints.RootJoint~=nil
- local height=taken and 3 or hum.HipHeight+root.Size.Y*.5+(legacy and 2 or 0)
+ local carried=p:GetAttribute("CarriedBy")~=nil
+ local height=carried and .5 or taken and 3 or hum.HipHeight+root.Size.Y*.5+(legacy and 2 or 0)
  local fall=s.alreadyDown and 1 or math.clamp(age/.54,0,1)
  local hit=fall^2
  local bounce=math.max(0,1-math.abs(age-.63)/.09)
  local dir=hum.MoveDirection*flat
  local velocity=root.AssemblyLinearVelocity*flat
  if dir.Magnitude<.1 and velocity.Magnitude>.48 then dir=velocity end
- local moving=not taken and fall==1 and dir.Magnitude>.1
+ local moving=not taken and not carried and fall==1 and dir.Magnitude>.1
  s.moving+=((moving and 1 or 0)-s.moving)*(1-math.exp(-dt*10))
  local yaw=0
  if taken then

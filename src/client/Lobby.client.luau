@@ -1,4 +1,4 @@
--- Lobby panel (Phase Lobby): ready toggle, mode + difficulty votes, torch color, shop (flashlight skins, emotes pass),
+-- Depot and boarding circles: party, mode + difficulty votes, torch color, shop (flashlight skins, emotes pass),
 -- town map preview and the emote wheel. Mouse, touch and gamepad.
 local Players=game:GetService("Players")
 local Input=game:GetService("UserInputService")
@@ -9,6 +9,7 @@ local me=Players.LocalPlayer
 local night=Storage:WaitForChild("Night")
 local signal=night:WaitForChild("Signal")
 local Config=require(Storage:WaitForChild("Config"))
+local Terminals=require(script.Parent:WaitForChild("Terminals")) -- departure board and vote consoles
 local U=UDim2.new
 local color=Color3.fromHex
 local ink,paper,teal,gold,muted,slate="101e26","fff2d9","7de6c6","ffc273","a1b8bb","26363d"
@@ -36,14 +37,26 @@ card:SetAttribute("Panel",true)
 local scale=new("UIScale",card,{Scale=1})
 new("Frame",card,{BackgroundColor3=color(gold),BorderSizePixel=0,Size=U(0,43,0,4),Position=U(0,24,0,20)})
 label(card,"ROUTE 07 DEPOT   /   WAITING ROOM",24,30,420,22,14,teal,mono)
-local countdown=label(card,"",24,52,300,34,26,paper,bold)
-local readyCount=label(card,"",330,58,286,24,15,gold,mono,Enum.TextXAlignment.Right)
+local heading=label(card,"",24,52,300,34,26,paper,bold)
+local hostLine=label(card,"",330,58,286,24,15,gold,mono,Enum.TextXAlignment.Right)
+hostLine.TextTruncate=Enum.TextTruncate.AtEnd
 local helpButton=button(card,"How to play",W-24-150,16,150,34)
 helpButton.Name="HowToPlay" helpButton.TextSize=14
 helpButton.BackgroundColor3=color("3a3020")
--- Left column: ready + vote.
-local readyButton=button(card,"Ready",24,96,290,52)
-readyButton.TextSize=20
+local partyButton=button(card,"Party",330,16,128,34)
+partyButton.Name="Party"
+local mapButton=button(card,"Vote for a map",330,264,286,36)
+mapButton.Name="MapBallot"
+local function station(kind)
+ local panel=me.PlayerGui:FindFirstChild("Concourse")
+ local event=panel and panel:FindFirstChild("Open")
+ if event then event:Fire(kind) end
+end
+partyButton.Activated:Connect(function() station("Party") end)
+mapButton.Activated:Connect(function() station("Ballot") end)
+local startButton=button(card,"Start round",24,96,290,52)
+startButton.Name="StartRound"
+startButton.TextSize=19
 label(card,"VOTE FOR THE NEXT NIGHT   /   MODE  •  DIFFICULTY",24,160,290,18,11,muted,mono)
 local classic=button(card,"Classic",24,180,142,40)
 local hunter=button(card,"Hunter",172,180,142,40)
@@ -64,6 +77,11 @@ local preview=corner(new("Frame",card,{BackgroundColor3=color("0b161c"),BorderSi
 local field=new("Frame",preview,{BackgroundTransparency=1,Size=U(0,0,0,0),Position=U(0,143,0,80)})
 -- The town outline comes from the street points in town.Nav (linked when ≤ 26 studs apart).
 local town=workspace:WaitForChild("Briar Glen")
+local bays=town:WaitForChild("Lobby"):WaitForChild("Bays")
+local function myBay()
+ local id=me:GetAttribute("Bay")
+ return id and bays:FindFirstChild(id)
+end
 local navPoints={}
 -- Streaming: Nav, Relays and Marks are Persistent but arrive after this script starts.
 local navFolder=town:FindFirstChild("Nav") or town:WaitForChild("Nav",15)
@@ -149,6 +167,16 @@ local stop=label(field,"● YOU / BUS 07",0,0,120,14,11,teal,mono,Enum.TextXAlig
 stop.AnchorPoint=Vector2.new(.5,.5)
 stop.Position=busMark and mapPos(busMark.Position.X,busMark.Position.Z)+U(0,0,0,4) or mapPos(-20,190)
 label(preview,"Fuse boxes hide indoors. Relays stand outside.",8,146,270,16,11,gold,plain)
+local roster=corner(new("Frame",card,{Name="Riders",BackgroundColor3=color("0b161c"),BorderSizePixel=0,
+ Size=preview.Size,Position=preview.Position,Visible=false}))
+label(roster,"IN YOUR CIRCLE",12,6,260,20,13,teal,mono)
+local riders={}
+for i=1,Config.Cap do
+ local row=(i-1)%6
+ local l=label(roster,"",12+math.floor((i-1)/6)*136,28+row*22,126,21,13,paper,plain)
+ l.TextTruncate=Enum.TextTruncate.AtEnd
+ riders[i]=l
+end
 -- Bottom row: torch colors.
 label(card,"FLASHLIGHT",24,306,200,18,12,muted,mono)
 local swatches={}
@@ -168,6 +196,12 @@ local shopButton=button(card,"Shop",172,394,142,40)
 shopButton.Name="Shop" shopButton.TextSize=13
 local note=label(card,"",330,394,286,40,12,muted,plain)
 note.TextWrapped=true
+local leaveButton=button(card,"Leave circle",330,394,286,40)
+leaveButton.Name="LeaveCircle"
+leaveButton.Activated:Connect(function()
+ local bay=myBay()
+ if bay then signal:FireServer("LeaveCircle",bay.Name) end
+end)
 -- Shop: flashlight skins (Skins module) and the emotes pass. Pass id 0 = not set up yet ("coming soon").
 local shop=corner(new("Frame",card,{Name="ShopPanel",BackgroundColor3=color(ink),BorderSizePixel=0,Size=U(1,0,1,0),Visible=false,ZIndex=5}),10)
 label(shop,"SHOP",24,18,200,30,24,paper).ZIndex=6
@@ -241,7 +275,7 @@ local function paintShop()
   entry.button.TextColor3=color(usable and paper or "5c6b70")
  end
 end
--- How to play: the night in three steps, what to know, and the controls. Opens by itself until you have seen it once.
+-- How to play: the night in three steps, what to know, and the controls.
 local help=corner(new("Frame",card,{Name="HowTo",BackgroundColor3=color(ink),BorderSizePixel=0,Size=U(1,0,1,0),Visible=false,ZIndex=10}),10)
 local function hl(str,x,y,w,h,size,tint,font,align)
  local l=label(help,str,x,y,w,h,size,tint,font,align)
@@ -250,13 +284,13 @@ local function hl(str,x,y,w,h,size,tint,font,align)
 end
 new("Frame",help,{BackgroundColor3=color(gold),BorderSizePixel=0,Size=U(0,43,0,4),Position=U(0,24,0,20),ZIndex=11})
 hl("HOW TO PLAY",24,30,300,30,24,paper,bold)
-hl("Get the town's lights back on, then catch the last bus out.",24,60,440,18,13,muted,plain)
+hl("Vote for a map, then walk into a circle. Only the host can start.",24,60,520,18,13,muted,plain)
 local helpClose=button(help,"Got it",W-24-140,18,140,40)
 helpClose.Name="GotIt" helpClose.ZIndex=12 helpClose.BackgroundColor3=color("2f6b5c")
 local steps={
- {"Fix the fuse boxes","Amber boxes hide inside houses. Fix every one in a district: walk up and hold Use."},
+ {"Fix the fuse boxes","Start at South Feeder. Use an amber box and solve its repair puzzle. Search buildings for the rest."},
  {"Switch on the relay","Each district has one relay outside. Switch it on and its streets light up."},
- {"Catch the bus","Light all three districts, then run to the stop and board before it leaves."},
+ {"Castle, key, bus","All three lit opens the castle. Take the bus key from the top floor and race it to the bus."},
 }
 for i,s in steps do
  local tile=corner(new("Frame",help,{BackgroundColor3=color("172a33"),BorderSizePixel=0,Size=U(0,190,0,120),Position=U(0,24+(i-1)*199,0,88),ZIndex=11}),8)
@@ -359,29 +393,42 @@ bar:SetAttribute("Panel",true)
 local barScale=new("UIScale",bar,{Scale=1})
 -- A visible modal button frees the mouse from first-person lock while the panel is open.
 local modal=new("TextButton",screen,{Name="Cursor",Text="",BackgroundTransparency=1,Size=U(0,0,0,0),Modal=true,Visible=false,Selectable=false})
-local ready,collapsed=false,false
-readyButton.Activated:Connect(function()
- ready=not ready
- signal:FireServer("Ready",ready)
-end)
+local collapsed=true
 classic.Activated:Connect(function() signal:FireServer("Vote","Classic") end)
 normal.Activated:Connect(function() signal:FireServer("Difficulty","Normal") end)
 nightmare.Activated:Connect(function() signal:FireServer("Difficulty","Nightmare") end)
 hunter.Activated:Connect(function()
- if #Players:GetPlayers()>=(Config.HunterMinPlayers or 3) then signal:FireServer("Vote","Hunter") end
+ local bay=myBay()
+ if bay and (bay:GetAttribute("Count") or 0)>=Config.HunterMinPlayers then signal:FireServer("Vote","Hunter") end
 end)
 local function collapse(on)
  collapsed=on
  if on and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(card) then GuiService.SelectedObject=bar end
- if not on and Input.PreferredInput==Enum.PreferredInput.Gamepad then GuiService.SelectedObject=readyButton end
+ if not on and Input.PreferredInput==Enum.PreferredInput.Gamepad then GuiService.SelectedObject=startButton end
 end
+startButton.Activated:Connect(function()
+ local bay=myBay()
+ if not bay then collapse(true)
+ elseif bay:GetAttribute("HostId")==me.UserId and night:GetAttribute("Phase")=="Lobby" and (bay:GetAttribute("PartyMissing") or 0)==0 then
+  signal:FireServer("StartRound",bay.Name)
+ end
+end)
 hideButton.Activated:Connect(function() collapse(true) end)
-bar.Activated:Connect(function() collapse(false) end)
+bar.Activated:Connect(function()
+ if me:GetAttribute("PartyInvite") then station("Party") else collapse(false) end
+end)
+-- X is also the button for the consoles and kiosks. While one of their prompts is up it belongs to the prompt.
+local prompted={}
+do
+ local service=game:GetService("ProximityPromptService")
+ service.PromptShown:Connect(function(p) prompted[p]=true end)
+ service.PromptHidden:Connect(function(p) prompted[p]=nil end)
+end
 Input.InputBegan:Connect(function(k,processed)
- if not gui.Enabled then return end
+ if not gui.Enabled or me:GetAttribute("ConcourseOpen") then return end
  if k.KeyCode==Enum.KeyCode.Tab or (k.KeyCode==Enum.KeyCode.ButtonSelect and not processed) then collapse(not collapsed) end
  if processed then return end
- if k.KeyCode==Enum.KeyCode.B or k.KeyCode==Enum.KeyCode.ButtonX then openWheel(not wheel.Visible) end
+ if k.KeyCode==Enum.KeyCode.B or (k.KeyCode==Enum.KeyCode.ButtonX and next(prompted)==nil) then openWheel(not wheel.Visible) end
  if k.KeyCode==Enum.KeyCode.H and not collapsed then openHelp(not helpOpen) end
 end)
 local function paint(b,on,enabled)
@@ -389,17 +436,23 @@ local function paint(b,on,enabled)
  b.TextColor3=color(enabled==false and "5c6b70" or paper)
  b.AutoButtonColor=enabled~=false
 end
-local wasOpen=false
+local wasOpen,lastBay=false,nil
 local function refresh()
- local open=night:GetAttribute("Phase")=="Lobby"
+ -- The training fuse box and the departing bus take the whole screen.
+ local open=(night:GetAttribute("Phase")=="Lobby" or me:GetAttribute("InDepot")==true)
+  and not me:GetAttribute("FuseOpen") and not me:GetAttribute("BusFilm")
+ local bay=myBay()
  gui.Enabled=open
  if open and not wasOpen then
-  collapse(false)
-  ready=me:GetAttribute("Ready")==true
-  if me:GetAttribute("SeenGuide")~=true and (me:GetAttribute("TotalEscapes") or 0)==0 then openHelp(true) end
+  collapse(not bay)
+ elseif open and bay~=lastBay and not shopOpen and not helpOpen then
+  collapse(not bay)
  end
- wasOpen=open
- if not open then
+ wasOpen,lastBay=open,bay
+ local atStation=me:GetAttribute("ConcourseOpen")~=nil
+ screen.Visible=not atStation
+ if not open or atStation then
+  gui:SetAttribute("CardOpen",atStation)
   modal.Visible=false
   wheel.Visible=false
   emoteToggle.Visible=false
@@ -453,18 +506,38 @@ local function refresh()
  gui:SetAttribute("WheelOpen",wheel.Visible)
  gui:SetAttribute("ShopOpen",shopOpen)
  if shopOpen then paintShop() end
- local ends=night:GetAttribute("Ends") or workspace:GetServerTimeNow()
- local left=math.max(0,math.ceil(ends-workspace:GetServerTimeNow()))
- countdown.Text=string.format("NIGHT BEGINS   %02d:%02d",math.floor(left/60),left%60)
- local count=#Players:GetPlayers()
- readyCount.Text=string.format("%d / %d READY",night:GetAttribute("ReadyCount") or 0,count)
- ready=me:GetAttribute("Ready")==nil and ready or me:GetAttribute("Ready")==true
- readyButton.Text=ready and "Ready  ✓   (tap to cancel)" or "Ready up"
- paint(readyButton,ready)
- if not ready then readyButton.BackgroundColor3=color(gold) readyButton.TextColor3=color(ink) end
- readyButton.TextSize=ready and 17 or 20
+ local count=bay and bay:GetAttribute("Count") or 0
+ local host=bay and bay:GetAttribute("HostId")
+ local busy=night:GetAttribute("Phase")~="Lobby"
+ local missing=bay and bay:GetAttribute("PartyMissing") or 0
+ local canStart=host==me.UserId and not busy and missing==0
+ local leaving=me:GetAttribute("Departing")
+ heading.Text=bay and ("BAY 0%s    %d / %d"):format(bay.Name,count,Config.Cap) or "BRIAR GLEN"
+ hostLine.Text=bay and (host==me.UserId and "YOU ARE THE HOST" or "HOST  "..(bay:GetAttribute("HostName") or "")) or "ROUTE 07"
+ startButton.Text=leaving and "Boarding…" or not bay and "Find a circle" or busy and "Round in progress" or canStart and "Start round" or "Waiting for host"
+ if missing>0 then startButton.Text=("Waiting for %d party rider%s"):format(missing,missing==1 and "" or "s") end
+ mapButton.Text=bay and ("Map vote    •    "..(bay:GetAttribute("Map") or "Briar Glen"))
+  or ("Map vote    •    "..(me:GetAttribute("MapVote") or "Choose"))
+ local invited=me:GetAttribute("PartyInvite")
+ partyButton.Text=invited and "Invite!" or me:GetAttribute("PartyHostId") and "My party" or "Party"
+ partyButton.TextColor3=color(invited and gold or teal)
+ paint(startButton,false,canStart or not bay)
+ if canStart then startButton.BackgroundColor3=color(gold) startButton.TextColor3=color(ink) end
+ leaveButton.Visible=bay~=nil
+ note.Visible=not bay
+ roster.Visible=bay~=nil
+ preview.Visible=not bay
+ for _,l in riders do l.Text="" end
+ local index=0
  local tally={Classic=0,Hunter=0,Normal=0,Nightmare=0}
  for _,p in Players:GetPlayers() do
+  if not bay or p:GetAttribute("Bay")~=bay.Name then continue end
+  index+=1
+  local l=riders[index]
+  if l then
+   l.Text=(p.UserId==host and "★ " or "")..p.DisplayName
+   l.TextColor3=color(p.UserId==host and gold or p==me and teal or paper)
+  end
   local v,dv=p:GetAttribute("Vote"),p:GetAttribute("DiffVote")
   if tally[v] then tally[v]+=1 end
   if tally[dv] then tally[dv]+=1 end
@@ -476,15 +549,17 @@ local function refresh()
  for k,head in controlHeads do head.TextColor3=color(k==kind and gold or muted) end
  local vote=me:GetAttribute("Vote") or "Classic"
  local hunterOk=count>=(Config.HunterMinPlayers or 3)
- paint(classic,vote=="Classic")
+ paint(classic,bay and vote=="Classic",bay~=nil)
  paint(hunter,vote=="Hunter" and hunterOk,hunterOk)
- local nextMode=night:GetAttribute("NextMode") or "Classic"
+ local nextMode=bay and bay:GetAttribute("Mode") or "Classic"
  local level=me:GetAttribute("DiffVote") or ""
- local nextLevel=night:GetAttribute("NextDifficulty") or "Normal"
- paint(normal,level=="Normal" or (level=="" and nextLevel=="Normal"))
- paint(nightmare,level=="Nightmare")
- modeNote.Text=(hunterOk and "Classic: escape together.  Hunter: one of you is the Night Caller." or "Classic: escape together.  Hunter needs "..(Config.HunterMinPlayers or 3).."+ players.")
-  .."\nLeading:  "..string.upper(nextMode).."  •  "..string.upper(nextLevel)
+ local nextLevel=bay and bay:GetAttribute("Difficulty") or "Normal"
+ paint(normal,bay and level=="Normal",bay~=nil)
+ paint(nightmare,bay and level=="Nightmare",bay~=nil)
+ modeNote.Text=not bay and "Walk into a circle to join or host a group.\nOnly the host can start the round."
+  or (hunterOk and "In Hunter, one player is the Night Caller." or "Hunter needs "..Config.HunterMinPlayers.." players.")
+  .."\nLeading  "..string.upper(nextMode).."  •  "..string.upper(nextLevel)
+ if me:GetAttribute("TravelError") then modeNote.Text="Boarding failed. Please try again." end
  modeNote.TextColor3=color(paper)
  local escapes=me:GetAttribute("TotalEscapes") or 0
  local torch=me:GetAttribute("Torch") or (Config.TorchColors and Config.TorchColors[1].hex)
@@ -497,12 +572,18 @@ local function refresh()
  note.Text=string.format("%d escapes  •  %d rescues",escapes,me:GetAttribute("TotalRescues") or 0)
  local pad=Input.PreferredInput==Enum.PreferredInput.Gamepad
  hideButton.Text=(pad and "Select  " or Input.PreferredInput==Enum.PreferredInput.Touch and "" or "Tab  ").."Look around"
- bar.Text=(pad and "Select  " or Input.PreferredInput==Enum.PreferredInput.Touch and "" or "Tab  ").."Lobby   •   "..readyCount.Text
- if pad and not GuiService.SelectedObject then GuiService.SelectedObject=collapsed and bar or readyButton end
+ local hint=bay and ("Bay 0"..bay.Name.."   •   "..count.." / "..Config.Cap) or "Walk into a circle to join"
+ if invited then hint="Party invite  •  View"
+ elseif me:GetAttribute("BayBlocked") then hint=me:GetAttribute("BayBlocked")
+ elseif not bay and me:GetAttribute("PartyHostId") then hint=me:GetAttribute("PartyHostId")==me.UserId and "Host a private circle" or "Follow your party host" end
+ if leaving then hint="Boarding…" elseif me:GetAttribute("TravelError") then hint="Boarding failed. Try again." end
+ bar.Text=(pad and "Select   " or touch and "" or "Tab   ")..hint
+ if pad and not GuiService.SelectedObject then GuiService.SelectedObject=collapsed and bar or startButton end
  gui:SetAttribute("Rendered",true)
 end
 local acc=0
 Run.Heartbeat:Connect(function(dt)
+ Terminals.step(dt,night:GetAttribute("Phase")=="Lobby" or me:GetAttribute("InDepot")==true or me:GetAttribute("BusFilm")=="Depot")
  acc+=dt
  if acc<.1 then return end
  acc=0

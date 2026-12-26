@@ -4,7 +4,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",4) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local runner=Instance.new("Script")
 runner.Name="TestRunner"
 runner.Source=[=[
@@ -20,13 +20,6 @@ end
 task.delay(145,function() finish("timeout") end)
 repeat task.wait() until H.ready
 assert(H.waitTerrain(60) or workspace:GetAttribute("TerrainReady")==nil,"TerrainReady not set within 60 s")
--- Hold the lobby open until both clients have joined.
-task.spawn(function()
- while not H.active() do
-  if H.night:GetAttribute("Phase")=="Lobby" and #game:GetService("Players"):GetPlayers()<2 then H.night:SetAttribute("Ends",H.now()+3) end
-  task.wait(.2)
- end
-end)
 local ok,err=pcall(function()
  local crew,town,night,board,ai,now,playRoot,catch=H.crew,H.town,H.night,H.board,H.ai,H.now,H.playRoot,H.catch
  -- Street points from town.Nav (shared map marks) instead of fixed coordinates.
@@ -59,6 +52,7 @@ local ok,err=pcall(function()
   for _,a in nav do if flat(a,p)>=lo then return a end end
   error("no street point "..lo.." from "..tostring(p))
  end
+ H.startRound(2)
  repeat task.wait(.2) until H.active()
  local a,b=unpack(Players:GetPlayers())
  assert(a and b and playRoot(a) and playRoot(b),"two players did not spawn")
@@ -81,7 +75,7 @@ local ok,err=pcall(function()
  ai.nextTime=0 ai:step(now(),.1)
  assert(ai.state=="Watch","watch: "..tostring(ai.state))
  for _=1,2 do
-  ai:rest(now(),-1)
+  ai:rest(now(),-1) ai.lastWindow=0
   ai:step(now(),.1)
   assert(ai.state=="Glass","glass: "..ai.state)
  end
@@ -94,7 +88,15 @@ local ok,err=pcall(function()
  ai.startTime=now()-90
  ai:rest(now(),-1)
  ai:step(now(),.1)
- assert(ai.state=="Hunt","hunt")
+ assert(ai.state=="Stare","stare first: "..tostring(ai.state))
+ local stareAt=ai.stareInfo.start
+ ai.forceAttack=true
+ local t0=now()+9
+ repeat task.wait(.1) until ai.state=="Hunt" or now()>t0
+ ai.forceAttack=nil
+ assert(ai.state=="Hunt","hunt after stare: "..tostring(ai.state))
+ assert(now()-stareAt>=2.9,"attacked before 3 s: "..(now()-stareAt))
+ table.insert(checks,string.format("stare %.1fs then hunt",now()-stareAt))
  local t=now()+10
  repeat task.wait(.15) until crew[a].status=="Down" or now()>t
  assert(crew[a].status=="Down","did not catch: "..ai.state.." token "..tostring(ai.token.Position).." player "..tostring(A))
@@ -128,6 +130,7 @@ local ok,err=pcall(function()
  task.wait(1)
  assert(night:GetAttribute("Phase")=="Results","results")
  table.insert(checks,"boarded and results")
+ H.startRound(2)
  repeat task.wait(.2) until H.active()
  assert(playRoot(a) and playRoot(b) and not crew[a].used and not board.Use.Enabled and night:GetAttribute("Power")==0 and not d.open,"round reset")
  table.insert(checks,"round reset")

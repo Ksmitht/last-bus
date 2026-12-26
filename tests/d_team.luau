@@ -1,11 +1,10 @@
 -- Pass 4 part 2 (Opus-D): teammate name tags (within 45 studs, hidden while hiding, never on the Night Caller player,
--- "DOWN" when down) and the mid-night joiner (spectates with "Night in progress", the guide hidden). Three players with
--- Cap 2, so one waits out the night like a late joiner. Classic, test hook.
+-- "DOWN" when down) and two separate circles. Only the second and third arrivals board. Classic, test hook.
 local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal") cfg:SetAttribute("Cap",2)
-cfg:SetAttribute("Lobby",5) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local remote=Instance.new("RemoteEvent",game.ReplicatedStorage)
 remote.Name="TeamState"
 local runner=Instance.new("Script")
@@ -25,12 +24,6 @@ end
 task.delay(150,function() finish("timeout") end)
 repeat task.wait() until H.ready
 assert(H.waitTerrain(60) or workspace:GetAttribute("TerrainReady")==nil,"TerrainReady not set within 60 s")
-task.spawn(function()
- while not H.active() do
-  if H.night:GetAttribute("Phase")=="Lobby" and #Players:GetPlayers()<3 then H.night:SetAttribute("Ends",H.now()+3) end
-  task.wait(.2)
- end
-end)
 local ok,err=pcall(function()
  local crew,night,now,playRoot,town=H.crew,H.night,H.now,H.playRoot,H.town
  local V=Vector3.new
@@ -44,6 +37,14 @@ local ok,err=pcall(function()
   local s=states[p] or {}
   error(what.." ("..p.Name..")  [tags="..tostring(s.tags).." texts="..tostring(s.tagTexts).." goal="..tostring(s.goal).." note="..tostring(s.note).." wp="..tostring(s.waypoint).."]")
  end
+ repeat task.wait(.1) until #H.waiting==3 and H.waiting[1]:GetAttribute("InDepot")
+ local other=H.waiting[1]
+ local r=other.Character.HumanoidRootPart
+ r.Anchored=true
+ r.CFrame=CFrame.new(town.Lobby.Bays["2"].Position+V(0,3,0))
+ repeat task.wait(.1) until other:GetAttribute("Bay")=="2"
+ H.remote(other,"Difficulty","Nightmare")
+ H.startRound(2)
  repeat task.wait(.2) until H.active()
  task.wait(1)
  local playing,joiner={},nil
@@ -51,6 +52,8 @@ local ok,err=pcall(function()
   if crew[p] then table.insert(playing,p) elseif p:GetAttribute("Status")=="Waiting" then joiner=p end
  end
  assert(#playing==2 and joiner,"cap 2: "..#playing.." playing, joiner "..tostring(joiner))
+ assert(joiner==other and joiner.Character.HumanoidRootPart==r and joiner:GetAttribute("Bay")=="2","other circle disturbed")
+ H.remote(other,"StartRound","2")
  local a,b=playing[1],playing[2]
  -- A street point to stand on.
  local nav={}
@@ -82,9 +85,16 @@ local ok,err=pcall(function()
  table.insert(checks,"tags: hidden, far, Night Caller, down")
  s=waitFor(b,"down: marker points to a teammate",function(s) return s.waypoint:find(a.DisplayName.."@",1,true)==1 end)
  table.insert(checks,"down marker "..s.waypoint)
- -- 2. The late joiner watches: a clear message, no guide, no tags.
- s=waitFor(joiner,"joiner card",function(s) return s.goal=="Night in progress" and s.note:find("NEXT ONE IN",1,true)~=nil and s.waypoint=="" and s.tags=="" and not s.marker end)
- table.insert(checks,"joiner: "..s.goal.." / "..s.note)
+ -- 2. The other bay stays open. A request made during play must not queue an automatic start.
+ waitFor(joiner,"other bay",function(s) return s.depot and s.button=="Round in progress" and s.tags=="" and not s.marker end)
+ night:SetAttribute("Ends",now())
+ repeat task.wait(.2) until night:GetAttribute("Phase")=="Lobby"
+ waitFor(joiner,"host available",function(s) return s.depot and s.button=="Start round" end)
+ assert(night:GetAttribute("Round")==1,"queued start")
+ H.remote(other,"LeaveCircle","2")
+ task.wait(.3)
+ assert(not other:GetAttribute("Bay") and town.Lobby.Bays["2"]:GetAttribute("Count")==0,"leave button")
+ table.insert(checks,"separate groups, manual restart, leave circle")
 end)
 finish(ok and "OK" or err)
 ]=]
@@ -95,6 +105,11 @@ local me=game.Players.LocalPlayer
 while task.wait(.15) do
  local gui=me.PlayerGui:FindFirstChild("LastBus")
  local s={tags="",tagTexts="",goal="",note="",waypoint="",marker=false}
+ local depot=me.PlayerGui:FindFirstChild("LastBusLobby")
+ if depot and depot:GetAttribute("Rendered") then
+  s.depot=depot.Enabled and depot.Root.Lobby.Visible
+  s.button=depot.Root.Lobby.StartRound.Text
+ end
  if gui then
   s.tags=gui:GetAttribute("Tags") or ""
   s.goal=gui:GetAttribute("Goal") or ""

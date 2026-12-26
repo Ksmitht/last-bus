@@ -5,7 +5,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",4) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local runner=Instance.new("Script")
 runner.Name="TestRunner"
 runner.Source=[=[
@@ -22,22 +22,17 @@ end
 task.delay(150,function() finish("timeout") end)
 repeat task.wait() until H.ready
 assert(H.waitTerrain(60) or workspace:GetAttribute("TerrainReady")==nil,"TerrainReady not set within 60 s")
-task.spawn(function()
- while not H.active() do
-  if H.night:GetAttribute("Phase")=="Lobby" and #Players:GetPlayers()<2 then H.night:SetAttribute("Ends",H.now()+3) end
-  task.wait(.2)
- end
-end)
 local ok,err=pcall(function()
  local crew,night,ai,now,playRoot,catch=H.crew,H.night,H.ai,H.now,H.playRoot,H.catch
  local V=Vector3.new
  local function flat(a,b) return ((b-a)*V(1,0,1)).Magnitude end
  -- 1. The forgiving numbers (notes/opus-d.md lists the old values).
- assert(Config.Unleash==540,"unleash "..tostring(Config.Unleash))
+ assert(Config.Unleash==240,"unleash "..tostring(Config.Unleash))
  assert(Config.Rescue.Window==50 and Config.Rescue.Solo==5 and Config.Rescue.Immunity==16,"rescue numbers")
- assert(Config.Chase.Lope==16 and Config.Chase.LopeLate==17 and Config.Chase.SlowFor==2 and Config.Chase.GiveUp==7,"chase numbers")
+ assert(Config.Chase.Lope==17 and Config.Chase.LopeLate==18 and Config.Chase.SlowFor==2 and Config.Chase.GiveUp==7,"chase numbers")
  assert(Config.Crawl.Speed==2.5 and Config.Taken.Duration==4.2 and Config.Lunge.Reach==5.2,"crawl/taken/lunge numbers")
  table.insert(checks,"numbers")
+ H.startRound(2)
  repeat task.wait(.2) until H.active()
  local a,b=unpack(Players:GetPlayers())
  assert(a and b and playRoot(a) and playRoot(b),"two players did not spawn")
@@ -98,6 +93,29 @@ local ok,err=pcall(function()
  assert(ai:cry("Shriek",10)==false and tok:GetAttribute("Cry")=="Howl","cries need 3 s between them")
  assert(ai:cry("Howl",10)==false,"same cry repeats too soon")
  table.insert(checks,"act + cry attributes")
+ -- 4b. Distant cries: a new kind, far from every survivor, and the next one 15-30 s later.
+ do
+  local F=Config.FarCry
+  local kinds,far={},math.huge
+  for i=1,6 do
+   ai.farAt=now()-1
+   local stamp=tok:GetAttribute("FarCryAt")
+   assert(ai:farCry(now())==true,"far cry "..i)
+   assert(tok:GetAttribute("FarCryAt")~=stamp and typeof(tok:GetAttribute("FarCryPos"))=="Vector3","far cry attrs")
+   local kind=tok:GetAttribute("FarCry")
+   assert(kinds[#kinds]~=kind,"far cry repeated "..kind)
+   table.insert(kinds,kind)
+   local fp=tok:GetAttribute("FarCryPos")
+   for _,q in game.Players:GetPlayers() do
+    local r=q.Character and q.Character:FindFirstChild("HumanoidRootPart")
+    if r and q:GetAttribute("Status")=="Playing" then far=math.min(far,((r.Position-fp)*Vector3.new(1,0,1)).Magnitude) end
+   end
+   local gap=ai.farAt-now()
+   assert(gap>=F.Min-.1 and gap<=F.Max+.1,"far cry gap "..gap)
+  end
+  assert(far>=F.Near*.8-.5,"far cry too close "..far)
+  table.insert(checks,string.format("far cries %s (nearest %.0f studs)",table.concat(kinds,","),far))
+ end
  -- 5. Drag paths stay dry near every ford; lure spots never stand in the river.
  local wet=(Config.Wade or {}).Depth or .6
  local fords,dragged,lured=0,0,0

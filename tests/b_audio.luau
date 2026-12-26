@@ -56,7 +56,7 @@ local smoke,err=pcall(function()
  Score.splash(pos) Score.drip(pos)
  Score.whisper() Score.caught() Score.blackout(pos)
  Score.glimpse(pos) Score.event("Mimic",pos) Score.event("Mimic",pos) Score.event("Crows",pos)
- local whisper=game.SoundService:FindFirstChild("Whisper")
+ local whisper=game.SoundService:FindFirstChild(list.CallerLast and not Score.failed.CallerLast and "CallerLast" or "Whisper")
  assert(whisper and whisper.SoundGroup.Name=="Self","whisper must bypass the world bus")
  local calls=0
  for _,v in workspace.Terrain:GetDescendants() do

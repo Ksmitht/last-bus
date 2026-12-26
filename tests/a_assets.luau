@@ -8,7 +8,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",3) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local ids=game.ReplicatedStorage:FindFirstChild("AssetIds")
 local shipped=0
 if ids then
@@ -37,6 +37,7 @@ task.delay(150,function() finish("timeout") end)
 local ok,err=pcall(function()
  local ready=H.waitTerrain(60)
  repeat task.wait() until H.ready
+ H.startRound(1)
  repeat task.wait(.2) until H.active()
  local p=game.Players:GetPlayers()[1]
  local r=H.playRoot(p)

@@ -5,7 +5,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",3) cfg:SetAttribute("Results",3) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("TownEvents",false)
 local remote=Instance.new("RemoteEvent",game.ReplicatedStorage)
 remote.Name="Checks"
 local runner=Instance.new("Script")
@@ -42,6 +42,7 @@ local ok,err=pcall(function()
  local mid=Vector3.zero
  for _,q in nav do mid+=q/#nav end
  table.sort(nav,function(x,y) return (x-mid).Magnitude<(y-mid).Magnitude end)
+ H.startRound(1)
  repeat task.wait(.15) until H.active()
  local p=game.Players:GetPlayers()[1]
  local r=playRoot(p)

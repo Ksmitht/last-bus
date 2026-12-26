@@ -21,6 +21,22 @@ end)
 night:WaitForChild("Signal").OnClientEvent:Connect(function(kind)
  if kind=="Search" then Score.search() end
 end)
+-- A streamed-in bolted door can rebound even when the animation client
+-- is disabled. Score shares one cue with the door's visual callback.
+task.spawn(function()
+ local doors=workspace:WaitForChild("Briar Glen"):WaitForChild("Doors")
+ local function watch(p)
+  if p.Name~="Panel" or not p:IsA("BasePart") or not p:GetAttribute("Room") then return end
+  p:GetAttributeChangedSignal("RattleAt"):Connect(function()
+   local at=p:GetAttribute("RattleAt")
+   if p:GetAttribute("Bolted") and typeof(at)=="number" and workspace:GetServerTimeNow()-at<1 then
+    Score.rattle(p)
+   end
+  end)
+ end
+ doors.DescendantAdded:Connect(watch)
+ for _,p in doors:GetDescendants() do watch(p) end
+end)
 local function hearPlayer(p)
  if p==me then return end
  p:GetAttributeChangedSignal("Status"):Connect(function()
@@ -33,7 +49,7 @@ end
 Players.PlayerAdded:Connect(hearPlayer)
 for _,p in Players:GetPlayers() do hearPlayer(p) end
 local playerGui=me:WaitForChild("PlayerGui")
-local token,watch,lastCry
+local token,watch,lastCry,lastFarCry
 local function follow(nextToken)
  if token==nextToken then return end
  if watch then
@@ -221,9 +237,16 @@ task.spawn(function()
  local remote=night:WaitForChild("TownEvent",60)
  if not remote then return end
  remote.OnClientEvent:Connect(function(kind,pos)
-  if typeof(pos)~="Vector3" then return end
+  if typeof(pos)~="Vector3" or me:GetAttribute("InDepot") or night:GetAttribute("Phase")~="Night" then return end
+  -- The sound sits in the car the server chose, and ValleyCars flashes its lights. While that car hasn't streamed in,
+  -- the position itself is right.
+  if kind=="Alarm" then
+   local cars=script.Parent:FindFirstChild("ValleyCars")
+   local body=cars and require(cars).near(pos)
+   if body then pos=body.Position end
+  end
   Score.event(kind,pos)
-  if kind=="Crows" then scatter(pos) end
+  if kind=="Crows" or kind=="Scatter" then scatter(pos) end
   local cam=workspace.CurrentCamera
   if cam and near[kind] and (cam.CFrame.Position-pos).Magnitude<110 and night:GetAttribute("Phase")=="Night" then toast(near[kind],3.5) end
   local gui=playerGui:FindFirstChild("LastBus")
@@ -231,6 +254,7 @@ task.spawn(function()
  end)
 end)
 local elapsed=0
+local wasPlaying=false
 Run.Heartbeat:Connect(function(dt)
  elapsed+=dt
  if elapsed<.14 then return end
@@ -244,17 +268,28 @@ Run.Heartbeat:Connect(function(dt)
  local marks=town and town:FindFirstChild("Marks")
  follow(workspace:FindFirstChild("Presence") or (marks and marks:FindFirstChild("Presence")))
  local stop=marks and marks:FindFirstChild("BusStop")
- local playing=night:GetAttribute("Phase")=="Night"
+ local playing=not me:GetAttribute("InDepot") and night:GetAttribute("Phase")=="Night"
  -- Keeper writes the time before the kind. Read both together after replication,
  -- including repeated cries of the same kind. Ignore stale cues on late joins.
  local stamp=token and token:GetAttribute("CryAt")
  if playing and stamp and stamp~=lastCry and token:GetAttribute("Cry") then
   lastCry=stamp
-  if workspace:GetServerTimeNow()-stamp<2 then Score.cry(token:GetAttribute("Cry"),token.Position,stamp) end
- elseif not playing and lastCry then
-  Score.silenceCries()
-  lastCry=nil
+  if workspace:GetServerTimeNow()-stamp<2 then Score.cry(token:GetAttribute("Cry"),token:GetAttribute("CryPos") or token.Position,stamp) end
  end
+ local farAt=token and token:GetAttribute("FarCryAt")
+ if playing and typeof(farAt)=="number" and farAt~=lastFarCry then
+  local kind=token:GetAttribute("FarCry")
+  local pos=token:GetAttribute("FarCryPos")
+  if kind and typeof(pos)=="Vector3" then
+   lastFarCry=farAt
+   if workspace:GetServerTimeNow()-farAt<2 then Score.farCry(kind,pos,farAt) end
+  end
+ end
+ if not playing and wasPlaying then
+  Score.silenceCries()
+  lastCry,lastFarCry=nil,nil
+ end
+ wasPlaying=playing
  local hunter=playing and night:GetAttribute("Mode")=="Hunter" and me:GetAttribute("Role")=="Keeper"
  local density=hunter and .19 or 1
  Score.climax(playing and night:GetAttribute("Climax") and stop and stop.Position or nil)

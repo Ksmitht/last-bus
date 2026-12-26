@@ -1,12 +1,11 @@
--- Pass 4 part 2 (Opus-D): the lobby teaches the night (How to play opens for a first-timer: 3 steps, good to know,
--- controls), votes show live counts, the ready button stands out, the intro states the objective, and the Results
+-- Walk-in lobby, guide, live votes, solo host button, intro objective, and the Results
 -- screen shows your night (boxes, keys, times caught, outcome, time out there), the team's districts and a tip.
 -- One player, Classic, test hook.
 local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",4) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",10) cfg:SetAttribute("Results",6) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",6) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local remote=Instance.new("RemoteEvent",game.ReplicatedStorage)
 remote.Name="LobbyState"
 local runner=Instance.new("Script")
@@ -42,20 +41,21 @@ local ok,err=pcall(function()
  end
  repeat task.wait(.1) until night:GetAttribute("Phase")=="Lobby" and #Players:GetPlayers()>=1
  local p=Players:GetPlayers()[1]
- -- 1. A first-timer sees How to play: three steps, good-to-know lines, a controls table.
- waitFor("how to play opens",function(s) return s.help==true and s.steps==3 and s.controls==true end)
+ waitFor("walk-in hint",function(s) return s.hint and not s.card and s.steps==3 and s.controls==true end)
  assert(state.stepText:find("fuse",1,true) and state.stepText:find("relay",1,true) and state.stepText:find("bus",1,true),"steps: "..state.stepText)
  table.insert(checks,"how to play: "..state.stepText)
- -- 2. Votes show counts; the ready button is gold until you're ready.
+ repeat task.wait(.1) until p:GetAttribute("InDepot")
+ local r=p.Character.HumanoidRootPart
+ r:SetNetworkOwner(nil)
+ p.Character.Humanoid:MoveTo(town.Lobby.Bays["1"].Position)
+ waitFor("solo host",function(s) return s.card and s.button=="Start round" and s.bg=="ffc273" end)
  H.remote(p,"Vote","Classic")
  H.remote(p,"Difficulty","Normal")
  waitFor("vote counts",function(s) return s.classicVotes=="1" and s.normalVotes=="1" and s.hunterVotes=="" end)
- assert(state.readyBg=="ffc273","ready button not gold: "..tostring(state.readyBg))
- H.remote(p,"Ready",true)
- waitFor("ready state",function(s) return s.readyText:find("Ready",1,true) and s.readyBg~="ffc273" end)
+ H.remote(p,"StartRound","1")
  H.remote(p,"Setting","SeenGuide",true)
  assert(p:GetAttribute("SeenGuide")==true,"SeenGuide not saved")
- table.insert(checks,"votes + ready")
+ table.insert(checks,"walk-in, votes + manual solo start")
  -- 3. The intro states the objective.
  waitFor("intro objective",function(s) return s.objective:find("bus",1,true)~=nil end,25)
  table.insert(checks,"intro: "..state.objective)
@@ -102,13 +102,14 @@ local client=Instance.new("LocalScript",game.StarterPlayer.StarterPlayerScripts)
 client.Source=[[
 local me=game.Players.LocalPlayer
 while task.wait(.15) do
- local s={help=false,steps=0,controls=false,stepText="",classicVotes="",hunterVotes="",normalVotes="",readyBg="",readyText="",
+ local s={steps=0,controls=false,stepText="",classicVotes="",hunterVotes="",normalVotes="",bg="",button="",
   objective="",summary=false,statBoxes="",statKeys="",resultTip="",line=""}
  local lobby=me.PlayerGui:FindFirstChild("LastBusLobby")
  local card=lobby and lobby:FindFirstChild("Root") and lobby.Root:FindFirstChild("Lobby")
  if card then
   local help=card:FindFirstChild("HowTo")
-  s.help=lobby:GetAttribute("HelpOpen")==true and help~=nil and help.Visible
+  s.hint=lobby.Enabled and lobby.Root.LobbyBar.Visible and lobby.Root.LobbyBar.Text:find("Walk into a circle",1,true)~=nil
+  s.card=lobby.Enabled and card.Visible
   if help then
    local texts={}
    for i=1,3 do
@@ -127,7 +128,7 @@ while task.wait(.15) do
     if o.Text=="Classic" and v then s.classicVotes=v.Text end
     if o.Text=="Hunter" and v then s.hunterVotes=v.Text end
     if o.Name=="Normal" and v then s.normalVotes=v.Text end
-    if o.Text:find("Ready",1,true) then s.readyBg=o.BackgroundColor3:ToHex():lower() s.readyText=o.Text end
+    if o.Name=="StartRound" then s.bg=o.BackgroundColor3:ToHex():lower() s.button=o.Text end
    end
   end
  end

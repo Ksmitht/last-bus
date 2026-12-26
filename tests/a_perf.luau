@@ -4,7 +4,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",3) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 local remote=Instance.new("RemoteEvent",game.ReplicatedStorage)
 remote.Name="PerfReport"
 local runner=Instance.new("Script")
@@ -64,6 +64,7 @@ local ok,err=pcall(function()
   local okt,v=pcall(function() return Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag[tag]) end)
   if okt then num("server "..tag.." MB",math.floor(v)) end
  end
+ H.startRound(1)
  repeat task.wait(.2) until H.active()
  local t=os.clock()
  repeat task.wait(.25) until report or os.clock()-t>60

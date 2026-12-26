@@ -3,7 +3,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",3) cfg:SetAttribute("Results",3)
+cfg:SetAttribute("Results",3)
 local runner=Instance.new("Script")
 runner.Name="TestRunner"
 runner.Source=[=[
@@ -14,6 +14,7 @@ repeat task.wait() until H.ready
 assert(H.waitTerrain(60) or workspace:GetAttribute("TerrainReady")==nil,"TerrainReady not set within 60 s")
 local ok,err=pcall(function()
  local crew,night,town,playRoot,catch=H.crew,H.night,H.town,H.playRoot,H.catch
+ H.startRound(1)
  repeat task.wait(.15) until H.active()
  local p=game.Players:GetPlayers()[1]
  assert(playRoot(p),"no player")

@@ -12,17 +12,29 @@ end
 -- Inspect the authoritative map before the client streams in its subset.
 local counts={0,0,0}
 local budget,lights=0,0
+local deep,deepLights=0,0 -- Expansion (the Lower Line and depot annex) streams on its own and has its own budget
+local expansion=map:FindFirstChild("Expansion")
 for _,o in map:GetDescendants() do
+ if expansion and o:IsDescendantOf(expansion) then
+  if o:IsA("BasePart") then deep+=1 elseif o:IsA("Light") then deepLights+=1 assert(not o.Shadows,"shadow light "..o.Parent.Name) end
+  continue
+ end
  if o:IsA("BasePart") then budget+=1 end
  if o:IsA("Light") then
   lights+=1
+  if o.Parent.Name=="Bus key" then
+   assert(o.Name=="Glint" and not o.Shadows)
+   continue
+  end
   if o.Parent.Name=="Beacon" then continue end
-  assert(o.Parent:HasTag("Lamp"),o.Parent.Name)
+  -- The depot is always lit: no circuit, Blackout or snapping, so its newer fixtures carry no tag.
+  assert(o.Parent:HasTag("Lamp") or o:FindFirstAncestor("Lobby"),o.Parent.Name)
   local circuit=o.Parent:GetAttribute("Circuit")
   if circuit then counts[circuit]+=1 assert(not o.Enabled,o.Parent.Name) end
  end
 end
-assert(budget<14000 and lights<170,"town budget")
+assert(budget<14300 and lights<190,"town budget "..budget.."/"..lights)
+assert(deep<2600 and deepLights<115,"expansion budget "..deep.."/"..deepLights)
 for _,n in counts do assert(n>=24,"partial district") end
 do
  local town=map
@@ -34,6 +46,8 @@ do
  local blocked={}
  local function clear(c)
   for _,p in workspace:GetPartBoundsInBox(c,Vector3.new(3.4,4.7,3.4),overlap) do
+   -- Regions takes these away at the start and returns them for map variants and earthquakes (x_regions).
+   if p:FindFirstAncestor("Blockade") or p:FindFirstAncestor("FalseBus") then continue end
    print("BLOCK",p.Name,c.Position) table.insert(blocked,p.Name.." at "..tostring(c.Position))
   end
  end
@@ -89,6 +103,16 @@ local function check()
   local m=town:WaitForChild(name,10)
   assert(m and m.ModelStreamingMode==Enum.ModelStreamingMode.Persistent and #m:GetChildren()>0,name)
  end
+ -- Six boxes a district. The South Feeder stands in for the record shop's old Market box.
+ local districts={0,0,0}
+ for _,panel in town.Cabinets:GetChildren() do
+  local circuit=panel:GetAttribute("Circuit")
+  assert(districts[circuit],"objectives: circuit of "..panel.Name)
+  districts[circuit]+=1
+ end
+ for i,n in districts do assert(n==6,"objectives: "..n.." fuse boxes in district "..i) end
+ local feeder=town.Cabinets:FindFirstChild("South Feeder")
+ assert(feeder and feeder:GetAttribute("Circuit")==1 and not town.Cabinets:FindFirstChild("VINYL 45"),"objectives: South Feeder")
  assert(#town.Cabinets:GetChildren()==18 and #town.Relays:GetChildren()==3 and town.Masts:FindFirstChild("Mast beacon"),"objectives")
  table.insert(results,"persistent 11")
  local token=town.Marks:WaitForChild("Presence",10)
@@ -108,13 +132,20 @@ local function check()
  end
  repeat task.wait(.15) until street() or os.clock()>timeout
  local parts,lights,lamps,always=0,0,{0,0,0},0
+ local extra=0 -- expansion and depot lights, budgeted apart from the town
  local nearest=assert(street(),"street beside spawn failed to stream")
  for _,o in town:GetDescendants() do
   if o:IsA("BasePart") then parts+=1 end
   if o:IsA("Light") then
    lights+=1
    local p=o.Parent
+   if p.Name=="Bus key" then
+    assert(o.Name=="Glint" and not o.Shadows)
+    continue
+   end
    if p.Name=="Beacon" then continue end
+   -- The expansion and the depot's newer fixtures are off the town grid.
+   if p:FindFirstAncestor("Expansion") or (p:FindFirstAncestor("Lobby") and not tags:HasTag(p,"Lamp")) then lights-=1 extra+=1 continue end
    assert(tags:HasTag(p,"Lamp"),"untagged "..p:GetFullName())
    local n=p:GetAttribute("Circuit")
    if n then
@@ -124,7 +155,7 @@ local function check()
   end
  end
  table.insert(results,string.format("%d parts %d lights lamps %d/%d/%d +%d",parts,lights,lamps[1],lamps[2],lamps[3],always))
- assert(parts<14000 and lights<170 and always>=4,"budget or permanent lights")
+ assert(parts<15000 and lights<170 and extra<130 and always>=4,"budget or permanent lights "..parts.."/"..lights.."/"..extra)
 
  for _,name in {"PlayerSpawn","BusStop","KeeperStart"} do assert(town.Marks:FindFirstChild(name),name) end
  local nodes=town.Nav:GetChildren()
@@ -188,9 +219,9 @@ local function check()
   if p.Name=="Exterior" and p:IsA("MeshPart") then exterior+=1 end
  end
  table.insert(results,("meshes: caller %d PBR %d scenery %d"):format(meshes,coats,exterior))
- -- Skull and bridge stay uncoated. Four proximal and six distal limb
- -- segments, eight finger hooks and the thorax share the wet map.
- assert(meshes<=21 and coats<=19,"mesh budget")
+ -- Eight body/head sections, ten limb segments and two sets of hands,
+ -- nails and feet. Teeth, dark cavities and two nail sets are uncoated.
+ assert(meshes<=24 and coats<=20,"mesh budget")
  assert(workspace:FindFirstChild("River mist") and #tags:GetTagged("Puddle")>0,"wet valley")
  assert(model:FindFirstChild("Mucus") and model:FindFirstChild("Droplet") and model:FindFirstChild("Vertebra"),"anatomy")
  assert(model.Overcoat.Reflectance>.08 and model.Cranium.Reflectance==0,"wet skin, dry bone")

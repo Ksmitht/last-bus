@@ -6,7 +6,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",3) cfg:SetAttribute("Modifier","FaultyGrid") cfg:SetAttribute("Climax",14)
-cfg:SetAttribute("Lobby",4) cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",3) cfg:SetAttribute("Glimpses",0) cfg:SetAttribute("TownEvents",false)
 cfg:SetAttribute("Battery_DrainPerSecond",2)
 local remote=Instance.new("RemoteEvent",game.ReplicatedStorage)
 remote.Name="Checks"
@@ -33,15 +33,7 @@ task.delay(230,function() finish("timeout") end)
 repeat task.wait() until H.ready
 assert(H.waitTerrain(60) or workspace:GetAttribute("TerrainReady")==nil,"TerrainReady not set within 60 s")
 local night=H.night
-task.spawn(function()
- while night:GetAttribute("Phase")~="Intro" and not H.active() do
-  if night:GetAttribute("Phase")=="Lobby" then
-   if #Players:GetPlayers()<2 then night:SetAttribute("Ends",H.now()+3) end
-   for _,p in Players:GetPlayers() do H.remote(p,"Difficulty","Nightmare") end
-  end
-  task.wait(.2)
- end
-end)
+H.startRound(2,"Nightmare")
 local ok,err=pcall(function()
  local crew,town,ai,now,playRoot=H.crew,H.town,H.ai,H.now,H.playRoot
  local V=Vector3.new
@@ -235,8 +227,10 @@ local ok,err=pcall(function()
  assert(near(ce-now(),14,.6) and night:GetAttribute("Ends")==ce,"ClimaxEnd")
  crew[a].safe=0
  assert(ai.climaxOn,"AI not in climax")
- local t7=now()+6
+ ai.forceAttack=true -- the climax stare is 3 s and attacks 97% of the time; make it certain here
+ local t7=now()+8
  repeat task.wait(.1) until (ai.state=="Hunt" and ai.target==a) or now()>t7
+ ai.forceAttack=nil
  assert(ai.state=="Hunt" and ai.target==a,"no climax hunt: "..tostring(ai.state))
  crew[a].safe=now()+999
  local t8=now()+3

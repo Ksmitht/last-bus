@@ -1,5 +1,6 @@
--- Run the actual local director with a real PlayerModule. Inject only input
--- and an exception in the Studio copy, never test branches in the place.
+-- Runs the real opening director (Intro.client + OpeningScenes + Stagecraft) with a real PlayerModule: all five scenes
+-- to the end, then skip by key, pad and touch, a crash, a phase change and being sent back to the depot.
+-- Only input and one exception are injected, in the Studio copy: no test branches in the place.
 local test=game:GetService("StudioTestService")
 local storage=game.ReplicatedStorage
 local scripts=game.StarterPlayer.StarterPlayerScripts
@@ -14,7 +15,7 @@ remote.Name="IntroReport"
 local stub=Instance.new("Script")
 stub.Source=[[
 local test=game:GetService("StudioTestService")
-task.delay(65,function() test:EndTest("timeout") end)
+task.delay(110,function() test:EndTest("timeout") end)
 game.ReplicatedStorage.IntroReport.OnServerEvent:Connect(function(_,s) test:EndTest(s) end)
 ]]
 stub.Parent=game.ServerScriptService
@@ -43,52 +44,139 @@ local function waitFor(predicate,limit,msg)
  repeat task.wait() until predicate() or os.clock()>=untilTime
  assert(predicate(),msg)
 end
+local function stageOf(name) return workspace:FindFirstChild("Opening "..name) end
+local function count(folder,name,visible)
+ local n=0
+ for _,o in folder:GetChildren() do
+  if o.Name:find(name,1,true) and (not visible or (o:IsA("BasePart") and o.Transparency<.9)) then n+=1 end
+ end
+ return n
+end
+local function pivot(o) return o:GetPivot().Position end
+-- Per scene: {seconds into the scene, what must be true then}, in order.
+local checks={
+ Crash={
+  {.8,function(s,k)
+   local w=assert(s:FindFirstChild("Wreck"),"no wreck")
+   assert(w:FindFirstChild("Driver"),"no driver at the start")
+   k.x=pivot(w).X
+   k.wing=assert(s:FindFirstChild("Left"),"no road closure")
+   k.wingAt=pivot(k.wing)
+  end},
+  {1.45,function(s,k) assert(pivot(s.Wreck).X>k.x+15,"bus did not drive") end},
+  {2.4,function(s,k)
+   assert((pivot(k.wing)-k.wingAt).Magnitude>6,"closure still standing")
+   assert(s:FindFirstChild("GlassBurst") and s:FindFirstChild("WoodBurst"),"no debris")
+  end},
+  {4.2,function(s) assert(not s.Wreck:FindFirstChild("Driver"),"driver still there") end},
+ },
+ Blackout={
+  {.8,function(s) assert(count(s,"Lit ",true)>0,"town is not lit") end},
+  {3.2,function() assert(workspace:FindFirstChild("The Night Caller"),"nobody under the lamp") end},
+  {4.5,function(s) assert(count(s,"Lit ",true)==0,"lights still on") assert(not workspace:FindFirstChild("The Night Caller"),"still there") end},
+ },
+ Passenger={
+  {.8,function(s,k) k.at=pivot(assert(s:FindFirstChild("Passenger"),"no passenger")) end},
+  {2.9,function() assert(workspace:FindFirstChild("The Night Caller"),"nobody takes them") end},
+  {3.9,function(s,k)
+   assert((pivot(s.Passenger)-k.at).Magnitude>8,"not dragged")
+   assert(s:FindFirstChild("Dropped"),"no rucksack")
+  end},
+  {4.7,function(s) assert(not s:FindFirstChild("Passenger") and not workspace:FindFirstChild("The Night Caller"),"still in the trees") end},
+ },
+ Broadcast={
+  {1.7,function(s,k,gui) assert(s:FindFirstChild("Siren"),"no siren") assert(gui.Subtitle.Text:find("INDOORS"),"no broadcast text") end},
+  {2.9,function(s) assert(count(s,"Passenger")>=2,"nobody runs") end},
+  {4.6,function(s) assert(count(s,"Passenger")==0,"still outside when the door shut") end},
+ },
+ Watching={
+  {.8,function(s) assert(count(s,"Passenger")>=2,"nobody arrives") end},
+  {3.1,function() assert(workspace:FindFirstChild("The Night Caller"),"nobody behind the bus") end},
+  {4.9,function() assert(not workspace:FindFirstChild("The Night Caller"),"still behind the bus") end},
+ },
+}
 local ok,err=pcall(function()
  local cam=workspace.CurrentCamera
  local gui=me:WaitForChild("PlayerGui")
  local town=workspace:WaitForChild("Briar Glen",10)
  local bus=town:WaitForChild("Last Bus",10)
+ bus:WaitForChild("Coach",10)
+ assert(storage:WaitForChild("OpeningArt",10),"no OpeningArt")
  local controls=require(me.PlayerScripts:WaitForChild("PlayerModule",10)):GetControls()
  waitFor(function() return me.Character and me.Character:FindFirstChild("Humanoid") end,12,"no humanoid")
  task.wait(1)
+ me:SetAttribute("Captions",true)
  local fov=cam.FieldOfView
- for _,action in {"finish","skip","pad","touch","error","phase"} do
+ local function open(name,seconds)
   night:SetAttribute("TestAction","")
+  night:SetAttribute("Opening",name)
   local start=workspace:GetServerTimeNow()
-  local duration=action=="finish" and 10 or 8
-  night:SetAttribute("IntroEnd",start+duration)
+  night:SetAttribute("IntroEnd",start+seconds)
   night:SetAttribute("Phase","Intro")
-  waitFor(function() return gui:FindFirstChild("Departure") end,3,"no shot "..action)
-  local copy=workspace:FindFirstChild("Departure")
-  assert(copy and copy.Coach:FindFirstChild("Engine") and bus.Coach.LocalTransparencyModifier==1,"coach")
-  assert(cam.CameraType==Enum.CameraType.Scriptable and controls.controlsEnabled==false,"camera/controls "..tostring(controls.controlsEnabled))
-  assert(me:GetAttribute("IntroDone")==false,"done too soon")
-  if action=="finish" then
-   task.wait(3)
-   assert(copy.Coach.Position.X<bus.Coach.Position.X-4,"did not depart")
-   waitFor(function() return gui:FindFirstChild("Departure") and gui.Departure.Town.TextTransparency<.2 end,6,"title")
-  elseif action=="phase" then
+  waitFor(function() return gui:FindFirstChild("Departure") and stageOf(name) end,3,"no shot "..name)
+  assert(cam.CameraType==Enum.CameraType.Scriptable and controls.controlsEnabled==false,name..": camera/controls")
+  assert(me:GetAttribute("IntroDone")==false,name..": done too soon")
+  assert(gui.Departure.Objective.Text:find("bus",1,true),name..": objective")
+  return start
+ end
+ local function closed(what,held)
+  waitFor(function() return me:GetAttribute("IntroDone") end,4,"cleanup "..what)
+  assert(me:GetAttribute("IntroSkipped")==held,what..": skip state")
+  assert(controls.controlsEnabled==true and cam.CameraType==Enum.CameraType.Custom,what..": controls still off")
+  assert(cam.CameraSubject==me.Character.Humanoid and math.abs(cam.FieldOfView-fov)<.01,what..": camera restore")
+  assert(bus.Coach.LocalTransparencyModifier==0,what..": bus still hidden")
+  assert(not gui:FindFirstChild("Departure") and me:GetAttribute("OpeningCaller")==nil,what..": lingering state")
+  assert(not workspace:FindFirstChild("The Night Caller"),what..": lingering caller")
+  for _,o in workspace:GetChildren() do assert(not o.Name:find("^Opening "),what..": lingering "..o.Name) end
+ end
+ local function reset() night:SetAttribute("Phase","Lobby") task.wait(.3) end
+
+ for _,name in {"Crash","Blackout","Passenger","Broadcast","Watching"} do
+  local start=open(name,5.5)
+  local kept={}
+  assert((bus.Coach.LocalTransparencyModifier==1)==(name=="Crash"),name..": the parked bus")
+  for _,check in checks[name] do
+   waitFor(function() return workspace:GetServerTimeNow()-start>=check[1] end,4,name..": clock")
+   check[2](assert(stageOf(name),name..": ended early"),kept,gui.Departure)
+  end
+  closed(name,false)
+  local elapsed=workspace:GetServerTimeNow()-start
+  assert(elapsed>=5.2 and elapsed<6.3,string.format("%s: ended at %.2f",name,elapsed))
+  table.insert(results,string.format("%s %.2fs",name,elapsed))
+  reset()
+ end
+ -- An unknown name still opens on one of the five.
+ night:SetAttribute("Opening","Nonsense") night:SetAttribute("Round",1)
+ night:SetAttribute("IntroEnd",workspace:GetServerTimeNow()+4) night:SetAttribute("Phase","Intro")
+ waitFor(function() return stageOf("Blackout") end,3,"no fallback")
+ reset()
+ closed("fallback",false)
+ for _,action in {"skip","pad","touch","error","phase","depot"} do
+  local start=open("Passenger",5.5)
+  if action=="phase" then
    night:SetAttribute("TestAction","tap")
-   task.wait(.4)
+   task.wait(.2)
    night:SetAttribute("TestAction","release")
-   task.wait(.85)
+   task.wait(.7)
    assert(not me:GetAttribute("IntroDone"),"short tap skipped")
    night:SetAttribute("Phase","Night")
+  elseif action=="depot" then
+   task.wait(.4)
+   me:SetAttribute("InDepot",true)
   else night:SetAttribute("TestAction",action) end
-  waitFor(function() return me:GetAttribute("IntroDone") end,4,"cleanup "..action)
-  local elapsed=workspace:GetServerTimeNow()-start
   local held=action=="skip" or action=="pad" or action=="touch"
-  assert(me:GetAttribute("IntroSkipped")==held,"skip state")
-  if held then assert(elapsed>=1 and elapsed<4,"hold time") end
-  if action=="finish" then assert(elapsed>=9.95 and elapsed<11,"end time") end
+  closed(action,held)
+  local elapsed=workspace:GetServerTimeNow()-start
+  if held then assert(elapsed>=.5 and elapsed<2.5,"hold time") end
   if action=="error" then assert(elapsed<1.5,"delayed recovery") end
-  assert(controls.controlsEnabled==true and cam.CameraType==Enum.CameraType.Custom,"controls still off")
-  assert(cam.CameraSubject==me.Character.Humanoid and math.abs(cam.FieldOfView-fov)<.01,"camera restore")
-  assert(bus.Coach.LocalTransparencyModifier==0 and not workspace:FindFirstChild("Departure") and not gui:FindFirstChild("Departure"),"lingering props")
   table.insert(results,string.format("%s %.2fs",action,elapsed))
-  night:SetAttribute("Phase","Lobby")
-  task.wait(.3)
+  reset()
  end
+ -- Still in the depot: the next group's opening must not play here.
+ night:SetAttribute("Phase","Intro")
+ task.wait(.6)
+ assert(not gui:FindFirstChild("Departure") and cam.CameraType==Enum.CameraType.Custom,"opening played in the depot")
+ table.insert(results,"depot quiet")
 end)
 storage.IntroReport:FireServer(table.concat(results," | ").." >> "..(ok and "OK" or tostring(err)))
 ]=]

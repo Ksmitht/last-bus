@@ -4,7 +4,7 @@ local test=game:GetService("StudioTestService")
 workspace:SetAttribute("LastBusTest",true)
 local cfg=game.ReplicatedStorage.Config
 cfg:SetAttribute("Intro",0) cfg:SetAttribute("Modifier","None") cfg:SetAttribute("Difficulty","Normal")
-cfg:SetAttribute("Lobby",1) cfg:SetAttribute("Results",1) cfg:SetAttribute("TownEvents",false)
+cfg:SetAttribute("Results",1) cfg:SetAttribute("TownEvents",false)
 local runner=Instance.new("Script")
 runner.Name="TestRunner"
 runner.Source=[=[
@@ -23,6 +23,7 @@ assert(H.waitTerrain(60) or workspace:GetAttribute("TerrainReady")==nil,"Terrain
 local ok,err=pcall(function()
  local night,crew,ai,now=H.night,H.crew,H.ai,H.now
  local total=#H.town.Batteries:GetChildren()
+ H.startRound(1)
  repeat task.wait(.1) until H.active()
  local p=game.Players:GetPlayers()[1]
  -- Start the next night with the given modifier/difficulty settings.
@@ -30,6 +31,7 @@ local ok,err=pcall(function()
   Config.Modifier,Config.Difficulty,Config.ModifierChance=modifier,difficulty,chance or .5
   local round=night:GetAttribute("Round")
   night:SetAttribute("Ends",now())
+  H.startRound(1)
   local t=now()+15
   repeat task.wait(.1) until (H.active() and night:GetAttribute("Round")>round and crew[p] and crew[p].status=="Playing") or now()>t
   assert(H.active() and night:GetAttribute("Round")>round,"next night did not start")

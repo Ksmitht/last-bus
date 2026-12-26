@@ -27,8 +27,12 @@ local process = require("@lune/process")
 local task = require("@lune/task")
 local DateTime = require("@lune/datetime")
 
--- Your Roblox user id, from env LASTBUS_CREATOR_ID (kept out of the source).
+-- Your Roblox user id, kept out of the source: env LASTBUS_CREATOR_ID, else %LOCALAPPDATA%/LastBus/creator.id.
 local CREATOR = process.env.LASTBUS_CREATOR_ID or ""
+if CREATOR == "" then
+	local ok, s = pcall(fs.readFile, (process.env.LOCALAPPDATA or ".") .. "/LastBus/creator.id")
+	if ok then CREATOR = (s:gsub("%D", "")) end
+end
 local API = "https://apis.roblox.com"
 local MANIFEST = "assets/manifest.json"
 local STATE = "scripts/upload-state.json"
@@ -158,7 +162,7 @@ end
 local function upload(entry, path, data, assetType)
 	local ext = path:match("%.([%w]+)$"):lower()
 	local boundary = "LastBusBoundary" .. tostring(math.random(1e8, 9e8))
-	if CREATOR == "" then error("Set LASTBUS_CREATOR_ID to your Roblox user id before uploading") end
+	if CREATOR == "" then error("Set LASTBUS_CREATOR_ID (or %LOCALAPPDATA%/LastBus/creator.id) to your Roblox user id before uploading") end
 	local meta = serde.encode("json", {
 		assetType = assetType,
 		displayName = "LastBus_" .. entry.name,
